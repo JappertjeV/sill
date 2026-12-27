@@ -72,5 +72,11 @@ check(DeviceGate.helloLine(h(String(repeating: "9", count: 100), "iPad"), endpoi
 check(!DeviceGate.slows(refusedInWindow: 0) && !DeviceGate.slows(refusedInWindow: 4), "the first five at once")
 check(DeviceGate.slows(refusedInWindow: 5) && DeviceGate.slows(refusedInWindow: 50), "the sixth on slowed")
 check(DeviceGate.firstMessageDeadline == 2 && DeviceGate.loopDelay == 2 && DeviceGate.loopWindow == 60, "the constants")
+// Who can ask for a keyframe (kind 44, first released in 0.6.0): the others need the encoder's own.
+check(DeviceGate.asksForKeyframes(h("0.6.0")) && DeviceGate.asksForKeyframes(h("0.6")) && DeviceGate.asksForKeyframes(h("0.7.1")),
+      "0.6 and later ask for a keyframe")
+check(!DeviceGate.asksForKeyframes(h("0.5.1")) && !DeviceGate.asksForKeyframes(h("0.5")), "0.5 and 0.5.1, live on the App Store, do not")
+check(!DeviceGate.asksForKeyframes(nil) && !DeviceGate.asksForKeyframes(h(nil)) && !DeviceGate.asksForKeyframes(h("x")),
+      "no hello, no version or one that does not parse: taken as one that does not")
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

@@ -5,8 +5,8 @@
 #   mutants   the same check against one-line mutants of EncoderMailbox: each must fail it
 #   probe     EncoderProbe.throughput's loop (the real file) against a stand-in HEVCEncoder, in real
 #             time, and SILL_TEST_PROBE_HOLD=0.08 through it
-#   encoder   the real HEVCEncoder.swift (with EncoderMailbox.swift, EncoderSlowState.swift and
-#             EncoderProbe.swift) against a stand-in VideoToolbox (encoder/FakeVT.swift), in real
+#   encoder   the real HEVCEncoder.swift (with EncoderMailbox.swift, EncoderSlowState.swift, KeyframeInterval.swift
+#             and EncoderProbe.swift) against a stand-in VideoToolbox (encoder/FakeVT.swift), in real
 #             time: with a new session for the slow state on (all of it), then off (E7 alone)
 #   slowstate EncoderSlowState (the real file): when a stream's session is replaced for the slow
 #             state, by hand at its edges and in streams in virtual time
@@ -56,7 +56,7 @@ encoder)
   src=$OUT/encoder-src; rm -rf $src; mkdir -p $src
   sed -e '/^import VideoToolbox$/d' -e '/^import StreamProtocol$/d' $ROOT/Sources/SillHost/HEVCEncoder.swift > $src/HEVCEncoder.swift
   swiftc -O -module-name EncoderCheck $src/HEVCEncoder.swift $ROOT/Sources/SillHost/HEVCLevel.swift $ROOT/Sources/SillHost/EncoderMailbox.swift \
-    $ROOT/Sources/SillHost/EncoderSlowState.swift $ROOT/Sources/SillHost/EncoderSecondPlace.swift \
+    $ROOT/Sources/SillHost/EncoderSlowState.swift $ROOT/Sources/SillHost/EncoderSecondPlace.swift $ROOT/Sources/SillHost/KeyframeInterval.swift \
     $ROOT/Sources/SillHost/EncoderProbe.swift $ROOT/Scripts/encoder-check/encoder/FakeVT.swift \
     $ROOT/Scripts/encoder-check/encoder/main.swift -o $OUT/encoder-check || { failed=1; continue }
   encoder_free $OUT/encoder-check || { failed=1; continue }

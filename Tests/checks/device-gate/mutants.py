@@ -18,6 +18,8 @@ MUTANTS = [
     ("a shipped floor above 0", "DeviceGate.swift", "package static let minimumDeviceVersion = \"0\"", "package static let minimumDeviceVersion = \"0.1\""),
     ("a shipped floor that does not parse", "DeviceGate.swift", "package static let minimumDeviceVersion = \"0\"", "package static let minimumDeviceVersion = \"zero\""),
     ("count line always plural", "DeviceGate.swift", "Refused \\(n) more connection\\(n == 1 ? \"\" : \"s\")", "Refused \\(n) more connections"),
+    ("0.5.1 taken as one that asks for keyframes", "DeviceGate.swift", "SillVersion(\"0.6\")", "SillVersion(\"0.5\")"),
+    ("0.6 taken as one that does not", "DeviceGate.swift", "version(hello) >= asksFrom", "version(hello) > asksFrom"),
 ]
 caught = 0
 for name, _, old, new in MUTANTS:

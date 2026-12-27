@@ -988,6 +988,7 @@ final class SimDevice {
     var shown: [(t: Double, age: Double)] = []
     var maxPending = 0, sent = 0, dropped = 0, waited = 0
     var decisions: [HomePacing.Decision] = []
+    var records = false, keyframes = 0
 
     init(mbps: Double, kernel: Int = 1 << 20, changes: [(t: Double, mbps: Double)] = []) {
         rate = mbps * 1e6 / 8; self.kernel = kernel; self.changes = changes
@@ -998,7 +999,7 @@ final class SimDevice {
             frames += 1
             if oldestUnacked == nil { oldestUnacked = t }
             times.handed(at: t, keyframe: keyframe)
-            if keyframe { pacing.keyframeSent(bytes: bytes) }
+            if keyframe { pacing.keyframeSent(bytes: bytes); keyframes += 1 }
         }
         sill.append(Message(bytes: bytes, left: bytes, frame: frame, keyframe: keyframe, stamp: t))
     }
@@ -1046,19 +1047,25 @@ final class SimDevice {
     func worstAge(_ a: Double, _ b: Double) -> Double { ages(a, b).max() ?? .nan }
 }
 
-/// The host: one encoder for every device (a keyframe the frame after a request, or after `gop` seconds), the catalog
+/// The host: one encoder for every device (a keyframe the frame after a request, after `gop` seconds, or, with the
+/// interval's rule (KeyframeInterval; not with `oldRule` or a `gop` given), 4 s into a device's need), the catalog
 /// at connect (`icons` icons and 11 thumbnails) and a thumbnail pass every 6 s, a pong every 0.25 s, the sweep once a
 /// second. `oldRule`: main's home rule at 22ab5a3e (a delta dropped while more than two messages wait asks for a
 /// keyframe at once, and the keyframe is always sent, after parameter sets broadcast to every device); otherwise
 /// HomePacing, Requests and Backlog as StreamServer calls them.
 final class SimHost {
     let devices: [SimDevice], fps: Double, kf: Int, delta: Int, gop: Double, icons: Int, oldRule: Bool
+    /// KeyframeInterval as HEVCEncoder and StreamServer use it; nil: the encoder's own `gop` alone.
+    var interval: KeyframeInterval?
+    var needsClose = false
     var requests = HomePacing.Requests()
     var askPending = true, lastKey = -100.0
     var keyframeTimes: [Double] = [], asks: [Double] = [], encoded: [Double] = []
     var stills: [(t: Double, d: Double)] = []
-    init(_ devices: [SimDevice], fps: Double = 60, kf: Int, delta: Int, gop: Double = 4, icons: Int = 119, oldRule: Bool = false) {
-        self.devices = devices; self.fps = fps; self.kf = kf; self.delta = delta; self.gop = gop; self.icons = icons
+    init(_ devices: [SimDevice], fps: Double = 60, kf: Int, delta: Int, gop: Double? = nil, icons: Int = 119, oldRule: Bool = false) {
+        self.devices = devices; self.fps = fps; self.kf = kf; self.delta = delta; self.icons = icons
+        self.gop = gop ?? (oldRule ? 4 : Double(KeyframeInterval.long))
+        interval = gop == nil && !oldRule ? KeyframeInterval() : nil
         self.oldRule = oldRule
     }
     var live: [SimDevice] { devices.filter { $0.evicted == nil } }
@@ -1071,7 +1078,9 @@ final class SimHost {
         return true
     }
     func frame(_ t: Double) {
-        let key = askPending || t - lastKey >= gop
+        let own = t - lastKey >= gop
+        let brought = interval?.handed(fps: Int(fps), close: needsClose, keyframe: askPending || own) ?? false
+        let key = askPending || own || brought
         askPending = false
         encoded.append(t)
         if key { lastKey = t; keyframeTimes.append(t); requests.recordKeyframe(now: t) }
@@ -1114,6 +1123,7 @@ final class SimHost {
             }
         }
         if ask { if !oldRule { requests.recordRequest(now: t) }; asks.append(t); askPending = true }
+        needsClose = live.contains { KeyframeInterval.Device(waits: $0.needs, records: $0.records, keyframes: $0.keyframes).needsClose }
     }
     func sweep(_ t: Double) {
         guard !oldRule else { return }
@@ -1246,6 +1256,44 @@ do {
           "model, beside a device that keeps up: about the encoder's own 0.25 keyframes a second, nothing lost on the fast one")
     check(slow.maxPending < 1_000_000 && slow.worstAge(10, 60) < 3 && slow.evicted == nil && slow.fps(10, 60) > 3,
           "model, beside a device that keeps up: the slow one bounded, still shown")
+}
+do {
+    // The encoder's long interval (KeyframeInterval) against 4 s: Pro · Retina on 300 Mbit/s Wi-Fi, whose keyframe takes 40 ms.
+    func spikes(_ d: SimDevice) -> Int { d.ages(10, 130).filter { $0 > 0.03 }.count }
+    let old = SimHost([SimDevice(mbps: 300)], kf: 1_500_000, delta: 83_000, gop: 4).run(130)
+    let new = SimHost([SimDevice(mbps: 300)], kf: 1_500_000, delta: 83_000).run(130)
+    let o = old.devices[0], n = new.devices[0]
+    print("   model, Pro Retina on 300 Mbit/s for 2 minutes: \(old.keyframeTimes.filter { $0 >= 10 }.count) keyframes and \(spikes(o)) frames over 30 ms every 4 s, "
+          + "\(new.keyframeTimes.filter { $0 >= 10 }.count) and \(spikes(n)) now")
+    check(new.keyframeTimes.filter { $0 >= 10 }.count * 5 <= old.keyframeTimes.filter { $0 >= 10 }.count && spikes(n) * 4 <= spikes(o),
+          "model, a device that keeps up: at most a fifth of the keyframes, a quarter of the late frames")
+    check(n.dropped == 0 && n.waited == o.waited && n.fps(10, 130) >= o.fps(10, 130) - 0.1, "model, a device that keeps up: every frame still sent")
+    check(new.keyframeTimes.count > 1 && abs(new.keyframeTimes[1] - new.keyframeTimes[0] - 4) < 0.05,
+          "model, its second keyframe 4 s after its first, as before (the decoder's time is taken on it)")
+}
+do {
+    // Slow devices recover no later than with a keyframe every 4 s, alone, beside one that keeps up, and two together.
+    for (label, rates) in [("alone", [6.0]), ("beside a 300 Mbit/s one", [6.0, 300]), ("with another", [5.0, 7])] {
+        let old = SimHost(rates.map { SimDevice(mbps: $0) }, kf: 250_000, delta: 31_000, gop: 4).run(130)
+        let new = SimHost(rates.map { SimDevice(mbps: $0) }, kf: 250_000, delta: 31_000).run(130)
+        func dark(_ d: SimDevice) -> Double {
+            let t = [10.0] + d.shown.map(\.t).filter { $0 >= 10 } + [130.0]
+            return zip(t, t.dropFirst()).map { $1 - $0 }.max() ?? 0
+        }
+        let o = old.devices[0], n = new.devices[0]
+        print("   model, a slow device \(label): \(String(format: "%.1f", o.fps(10, 130))) fps and at most \(sec(dark(o))) without a frame every 4 s, "
+              + "\(String(format: "%.1f", n.fps(10, 130))) and \(sec(dark(n))) now")
+        check(dark(n) <= max(dark(o), 4) + 1 && n.fps(10, 130) >= o.fps(10, 130) * 0.8 && n.evicted == nil,
+              "model, a slow device \(label): without a picture no longer than before, its frames as many")
+        check(new.keyframesPerSecond(10, 130) <= old.keyframesPerSecond(10, 130) + 0.02, "model, a slow device \(label): no more keyframes than before")
+    }
+}
+do {
+    // A device that records: a keyframe every 4 s of its movie, as before.
+    let d = SimDevice(mbps: 300); d.records = true
+    let m = SimHost([d], kf: 1_500_000, delta: 83_000).run(60)
+    let gaps = zip(m.keyframeTimes, m.keyframeTimes.dropFirst()).map { $1 - $0 }
+    check(gaps.count >= 13 && gaps.allSatisfy { abs($0 - 4) < 0.05 }, "model, a device that records: a keyframe every 4 s, as before (\(gaps.count))")
 }
 do {
     // A still window right after losses: the sweep asks, the last picture arrives.
