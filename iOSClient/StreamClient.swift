@@ -601,7 +601,7 @@ final class StreamClient: ObservableObject {
     /// Its renderer, made when a level other than Automatic is first chosen, let go at Automatic. Main thread.
     private var smoothingRenderer: MetalStreamRenderer?
     /// Whether this window's picture is offered to Picture in Picture now (PictureInPicture.setOffered): with
-    /// Picture Smoothing, the system's layer is fed then too (PictureSmoothing.route). Main thread.
+    /// Picture Smoothing, the system's layer is given its renderer's pictures then (PictureSmoothing.route). Main thread.
     var pictureInPictureOffered = false {
         didSet { if oldValue != pictureInPictureOffered { routeSmoothing() } }
     }
@@ -686,6 +686,9 @@ final class StreamClient: ObservableObject {
         onBlank = { view.blank() }
         takeWaited = { view.takeWaited() }
         takePace = { view.clock.close(elapsed: $0) }
+        #if DEBUG
+        takeFed = { view.takeFed() }
+        #endif
         return view
     }()
     /// On `queue`: the picture removed until the next keyframe (a locked Mac, docs/locked-mac-plan.md).
@@ -696,6 +699,10 @@ final class StreamClient: ObservableObject {
     private var takeWaited: (() -> Int)?
     /// On `queue`: what became of the frames of the second that just ended, this long (FrameClock); nil as `takeWaited`.
     private var takePace: ((Double) -> FramePace.Second)?
+    #if DEBUG
+    /// On `queue`: who decoded the frames since the last call (`-SillFrameLog 1`).
+    private var takeFed: (() -> HEVCDisplayView.Fed)?
+    #endif
 
     var onParameterSets: ((ParameterSets) -> Void)? {
         didSet {
@@ -6105,6 +6112,9 @@ final class StreamClient: ObservableObject {
                               videoBytes: Int(bytesPerSecond.rounded()),
                               keyframes: keyframeCounter, waited: takeWaited?() ?? 0, received: receivedBytes,
                               pace: takePace?(elapsed))
+        #if DEBUG
+        if let fed = takeFed?(), frameCounter > 0, UserDefaults.standard.bool(forKey: "SillFrameLog") { print("fed: \(fed.line)") }
+        #endif
         frameCounter = 0
         videoBytesCounter = 0
         keyframeCounter = 0

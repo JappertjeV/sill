@@ -2175,7 +2175,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Desktop is never scaled by a hair; the stream view's frame, the pointer sprite and every touch ask it; pure,
   `Tests/checks/picture-fit`; pbxproj A7F1/F7F1),
   `PictureSmoothing` (Picture Smoothing, issue #106 on addhumal's #107: This iPad's five levels, Automatic the
-  system's layer and the default; which layer is fed the frames, `route`, with Picture in Picture; where the renderer
+  system's layer and the default; which layer is fed the frames, `route`, one decoder whatever Picture in Picture does,
+  the renderer's pictures shared with the system's layer while it is offered (`Sharing`, `bridges`); where the renderer
   draws, `plan`, with pinch zoom; what becomes of a frame once iOS took the renderer's decoder, `feed`, a new one starting
   at a keyframe alone; the filters' kernels and the reference resampler; pure, `Tests/checks/picture-smoothing`;
   pbxproj AB21/FB21), `StreamShader` (the renderer's two-pass Metal shader as text, held to the reference on the GPU by
@@ -2194,7 +2195,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   that failed, could not decode a frame or needs a flush to decode again, at each
   frame, at its notifications and when the window becomes active, and says so,
   `onNeedsKeyframe`, then `onPictureBack`, both, back first, for a keyframe the
-  flush throws away; DEBUG `-SillLayerFail` and `-SillKeyframeLost`),
+  flush throws away; DEBUG `-SillLayerFail` and `-SillKeyframeLost`; the renderer's decoded pictures put on the
+  layer while Picture in Picture is offered and until it decodes for itself, `shareDecoded`, and who decoded what,
+  `takeFed`; run whole by `Tests/checks/picture-feed`),
   `KeyframeRecovery` (when the device asks the Mac for a keyframe, kind 44,
   after its picture was interrupted: one ask per interruption while its keyframe
   is due, again when none came within `answerWait`, max(4 s, 4 round trips);

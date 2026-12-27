@@ -154,42 +154,94 @@ extension PictureSmoothing {
 // MARK: - Which layer gets the frames
 
 extension PictureSmoothing {
-    /// Who is fed the stream's frames: the system's video layer (`system`), Sill's own renderer (`own`), or
-    /// both. Never neither.
+    /// What the system's video layer is fed.
+    enum SystemFeed: Equatable {
+        /// Nothing: Sill's renderer alone draws.
+        case nothing
+        /// The stream's own frames, which it decodes itself.
+        case stream
+        /// The pictures Sill's renderer decoded, some of them (`Sharing`): the layer is covered by the renderer's and needs
+        /// only a current picture for Picture in Picture to take. No decoding of its own.
+        case decoded
+    }
+
+    /// Who is fed the stream's frames: the system's video layer (`system`) or Sill's own renderer (`own`). Never
+    /// neither, and never both: until 2026-12-27 the layer decoded every frame a second time while Picture in
+    /// Picture was offered, under the renderer's picture.
     struct Route: Equatable {
-        var system: Bool
+        var system: SystemFeed
         var own: Bool
-        static let systemOnly = Route(system: true, own: false)
+        static let systemOnly = Route(system: .stream, own: false)
+        /// How many decoders have the stream.
+        var decoders: Int { (system == .stream ? 1 : 0) + (own ? 1 : 0) }
         /// Whether the picture on screen is the system layer's. While Sill's renderer draws over it, fed or not, the
         /// layer's own count of the frames it showed and dropped (Stats for Nerds) says nothing of what is seen.
         var systemDraws: Bool { !own }
     }
 
     /// Automatic, or no Metal here (`metal`: the renderer could be made): the system's layer alone, today's
-    /// path exactly. Otherwise Sill's renderer, and the system's layer too while Picture in Picture is offered
-    /// (iOS takes the system layer's picture into Picture in Picture as Sill leaves, so it must have one) and
+    /// path exactly. Otherwise Sill's renderer, its decoded pictures shared with the system's layer while Picture in
+    /// Picture is offered (iOS takes the system layer's picture as Sill leaves, so it must have a current one) and
     /// the system's layer alone while Picture in Picture shows (Sill's own view is not on screen then).
     /// `hdr`: an HDR picture is the system layer's too, since Sill's renderer draws in 8 bits.
     static func route(_ level: PictureSmoothing, metal: Bool, pipOffered: Bool, pipActive: Bool, hdr: Bool = false) -> Route {
         guard level.usesOwnRenderer, metal, !hdr else { return .systemOnly }
         if pipActive { return .systemOnly }
-        return Route(system: pipOffered, own: true)
+        return Route(system: pipOffered ? .decoded : .nothing, own: true)
     }
 
     /// What a change of route does with the picture on screen: the path that stops being fed keeps its last picture
     /// up until the one that starts has its first frame (the next keyframe, up to 2 s away for a still window), never
     /// black meanwhile. `keepSystem`: the system layer's picture stays (not flushed) until Sill's renderer has drawn;
     /// `keepOwn`: the renderer's layer stays, its last frame on it, until the system's layer shows one, and is cleared
-    /// then. A path that goes on being fed, or was fed beside the other already (Picture in Picture offered), has its
-    /// picture up anyway: nothing is kept for it.
+    /// then, also where the layer had the renderer's pictures (Picture in Picture offered): it still decodes nothing itself. A
+    /// path that goes on being fed has its picture up anyway: nothing is kept for it.
     struct Handover: Equatable {
         var keepSystem: Bool
         var keepOwn: Bool
     }
 
     static func handover(from: Route, to: Route) -> Handover {
-        Handover(keepSystem: from.system && !from.own && to.own && !to.system,
-                 keepOwn: from.own && !from.system && to.system && !to.own)
+        Handover(keepSystem: from.system == .stream && !from.own && to.own && to.system == .nothing,
+                 keepOwn: from.own && from.system != .stream && to.system == .stream && !to.own)
+    }
+
+    /// The system's layer takes over from pictures the renderer shared with it (Picture in Picture starts): it can decode
+    /// nothing before a keyframe, which takes a round trip, or seconds from a Mac that knows no ask. Until then the renderer
+    /// goes on decoding and sharing, so that the picture never stands still. Not while the picture waits for a keyframe
+    /// itself (`waiting`: a locked Mac's, a new source's), nor while Picture in Picture is paused (`frozen`).
+    static func bridges(from: Route, to: Route, waiting: Bool, frozen: Bool) -> Bool {
+        from.own && from.system == .decoded && to == .systemOnly && !waiting && !frozen
+    }
+
+    /// When the system's layer is given the renderer's newest decoded picture: `every` seconds while frames come, and once
+    /// more after the last (a still window sends none that would correct it; by then it is decoded). Pure; the display
+    /// view keeps the timer.
+    struct Sharing: Equatable {
+        /// Covered by the renderer's picture: how old Picture in Picture's first picture may be, a tenth of a second.
+        static let covered = 0.1
+        /// Seen, until the layer decodes for itself (`bridges`).
+        static let bridging = 1.0 / 30
+
+        private var lastFrame = -Double.infinity
+        private var looking = false
+
+        /// A frame went to the renderer: when to look, nil when a look is out already.
+        mutating func came(now: Double, every: Double) -> Double? {
+            lastFrame = now
+            guard !looking else { return nil }
+            looking = true
+            return now + every
+        }
+
+        /// Looked: when to look again, nil when no frame came since the last look.
+        mutating func looked(now: Double, every: Double) -> Double? {
+            looking = lastFrame > now - every
+            return looking ? now + every : nil
+        }
+
+        /// The look that is out was called off.
+        mutating func stop() { looking = false }
     }
 }
 

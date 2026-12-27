@@ -28,9 +28,17 @@ final class HEVCDisplayView: UIView {
     /// Picture Smoothing's renderer while a level other than Automatic is chosen and its route says so
     /// (PictureSmoothing.route): it is fed the frames. On `renderQueue` (`useRoute`).
     private var ownRenderer: MetalStreamRenderer?
-    /// Whether the system's layer is fed the frames: always but with Picture Smoothing, and then while Picture in
-    /// Picture is offered (PictureSmoothing.route). On `renderQueue` (`useRoute`).
-    private var feedsSystem = true
+    /// What the system's layer is fed: the stream's frames but with Picture Smoothing, and then the pictures its renderer
+    /// decoded while Picture in Picture is offered (PictureSmoothing.route). On `renderQueue` (`useRoute`).
+    private var systemFeed = PictureSmoothing.SystemFeed.stream
+    /// The renderer that goes on decoding for the system's layer until that has its keyframe (PictureSmoothing.bridges).
+    /// On `renderQueue`.
+    private var bridge: MetalStreamRenderer?
+    /// When the layer gets the renderer's newest picture (`shareSoon`), the look that is out, and whether what the layer
+    /// was given last is such a picture and not the stream's. On `renderQueue`.
+    private var sharing = PictureSmoothing.Sharing()
+    private var sharingLook: DispatchWorkItem?
+    private var layerHasDecoded = false
     /// The renderer whose layer shows over the system layer's, under the pointer sprite, laid out here
     /// (`layoutRenderer`). Main thread.
     private var shownRenderer: MetalStreamRenderer?
@@ -378,6 +386,7 @@ final class HEVCDisplayView: UIView {
         let curveChanged = curve != hdr
         hdr = curve
         ownRenderer?.setFormat(desc)
+        stopSharing()           // a bridge's decoder is the old format's
         decodeTimer = nil
         clock.sized()
         let dimensions = CMVideoFormatDescriptionGetDimensions(desc)
@@ -420,6 +429,7 @@ final class HEVCDisplayView: UIView {
         #if DEBUG
         print("display: \(on ? "frozen: Picture in Picture is paused" : "frozen no more: waiting for a keyframe")")
         #endif
+        stopSharing()       // paused: a bridge ends too, since it misses the frames in between
         guard !on, formatDescription != nil else { return }
         waitingForKeyframe = true
         onNeedsKeyframe?()
@@ -429,6 +439,7 @@ final class HEVCDisplayView: UIView {
     /// keyframe, the format kept. On `renderQueue` (the client's network queue), as `apply` and `enqueue`.
     func blank() {
         waitingForKeyframe = true
+        stopSharing()                   // no picture from before the lock comes after the flush
         displayLayer.flushAndRemoveImage()
         ownRenderer?.blank()
         clearAfterSystem?.blank()       // a renderer's last picture kept for a handover goes too: the Mac is locked
@@ -499,7 +510,7 @@ final class HEVCDisplayView: UIView {
     /// On `renderQueue`: Sill's renderer drew its first frame; the system layer's picture kept for it goes now if the
     /// route no longer feeds it, and a renderer it replaced is cleared.
     private func ownDrew() {
-        if flushAfterOwn, !feedsSystem { displayLayer.flushAndRemoveImage() }
+        if flushAfterOwn, systemFeed == .nothing { displayLayer.flushAndRemoveImage() }
         flushAfterOwn = false
         if let r = clearAfterSystem, r !== ownRenderer { r.clear(); clearAfterSystem = nil }
     }
@@ -511,20 +522,29 @@ final class HEVCDisplayView: UIView {
         clearAfterSystem = nil
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
             self?.systemShowedOnMain()
-            self?.renderQueue?.async { r.clear() }
+            self?.renderQueue?.async {
+                // Not one that draws again already (Picture in Picture left at once).
+                if self?.ownRenderer !== r { r.clear() }
+            }
         }
     }
 
     /// The stream's side of a route (PictureSmoothing.route), on `renderQueue`: which of the system's layer and
-    /// Sill's renderer are fed the frames. One that starts being fed starts at the next keyframe, as both then
-    /// do, and one is asked for (`onNeedsKeyframe`: a still window on the Mac never sends one); one that stops
-    /// being fed needs none: a renderer is cleared, and the system's layer keeps no picture that Picture in
-    /// Picture could show later. (So Picture in Picture's start, from both to the system's layer alone, never
-    /// holds its picture back.)
-    func useRoute(system: Bool, own renderer: MetalStreamRenderer?,
+    /// Sill's renderer are fed the frames. One that starts decoding starts at the next keyframe, and one is
+    /// asked for (`onNeedsKeyframe`: a still window on the Mac never sends one); one that stops being fed
+    /// needs none: a renderer is cleared, and the system's layer keeps no picture that Picture in Picture
+    /// could show later. The layer needs none either to be given the renderer's decoded pictures: it has the
+    /// newest at once. When it takes over from those (Picture in Picture starts), the renderer goes on
+    /// decoding for it until the keyframe (`bridge`), so the picture is never held back.
+    func useRoute(system: PictureSmoothing.SystemFeed, own renderer: MetalStreamRenderer?,
                   handover: PictureSmoothing.Handover = .init(keepSystem: false, keepOwn: false)) {
-        guard system != feedsSystem || renderer !== ownRenderer else { return }
-        let starts = (system && !feedsSystem) || (renderer != nil && renderer !== ownRenderer)
+        guard system != systemFeed || renderer !== ownRenderer else { return }
+        let starts = (system == .stream && systemFeed != .stream) || (renderer != nil && renderer !== ownRenderer)
+        let bridges = PictureSmoothing.bridges(from: .init(system: systemFeed, own: ownRenderer != nil),
+                                               to: .init(system: system, own: renderer != nil),
+                                               waiting: waitingForKeyframe, frozen: frozen)
+        stopSharing()
+        if bridges { bridge = ownRenderer }
         // The picture on screen stays until the path that takes over has a frame (PictureSmoothing.handover).
         if renderer !== ownRenderer {
             if let old = ownRenderer {
@@ -537,12 +557,86 @@ final class HEVCDisplayView: UIView {
             renderer?.clock = clock
             if let renderer, let desc = formatDescription { renderer.setFormat(desc) }
         }
-        feedsSystem = system
+        systemFeed = system
         flushAfterOwn = handover.keepSystem
-        if !system, !handover.keepSystem { displayLayer.flushAndRemoveImage() }
+        if system == .nothing, !handover.keepSystem { displayLayer.flushAndRemoveImage() }
+        if system == .decoded || bridge != nil {        // the newest there is, now
+            shareDecoded()
+            shareSoon()
+        }
         guard starts, formatDescription != nil else { return }
         waitingForKeyframe = true
         onNeedsKeyframe?()
+    }
+
+    // MARK: The renderer's pictures on the system's layer (PictureSmoothing.SystemFeed.decoded)
+    //
+    // Picture in Picture shows the system's layer, and iOS takes it as Sill leaves, so while it is offered the layer has a
+    // current picture under the renderer's. Until 2026-12-27 it decoded the whole stream a second time for that. Now it is
+    // given pictures the renderer decoded, which cost it no decoding, a few a second (PictureSmoothing.Sharing). Looked for
+    // on `renderQueue`, not handed over by the decoder's thread: so `blank`, a pause and a new format, which come on that
+    // queue, can never be followed by a picture from before them.
+
+    /// A frame went to the renderer that decodes for the layer: the layer gets its picture soon. On `renderQueue`.
+    private func shareSoon() {
+        let now = CACurrentMediaTime()
+        look(at: sharing.came(now: now, every: sharingEvery), from: now)
+    }
+
+    private var sharingEvery: Double { bridge == nil ? PictureSmoothing.Sharing.covered : PictureSmoothing.Sharing.bridging }
+
+    private func look(at time: Double?, from now: Double) {
+        guard let time, let queue = renderQueue else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.shareDecoded()
+            let now = CACurrentMediaTime()
+            self.look(at: self.sharing.looked(now: now, every: self.sharingEvery), from: now)
+        }
+        sharingLook = work
+        queue.asyncAfter(deadline: .now() + max(0, time - now), execute: work)
+    }
+
+    /// No picture of the renderer's goes onto the layer from here on, until a frame comes that says so. On `renderQueue`.
+    private func stopSharing() {
+        sharingLook?.cancel(); sharingLook = nil
+        sharing.stop()
+        bridge = nil
+    }
+
+    /// The renderer's newest picture onto the system's layer, shown at once. On `renderQueue`.
+    private func shareDecoded() {
+        guard !frozen, let image = (systemFeed == .decoded ? ownRenderer : bridge)?.newestDecoded else { return }
+        var format: CMVideoFormatDescription?
+        CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: image, formatDescriptionOut: &format)
+        var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: .invalid, decodeTimeStamp: .invalid)
+        var sample: CMSampleBuffer?
+        guard let format,
+              CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: image, formatDescription: format,
+                                                       sampleTiming: &timing, sampleBufferOut: &sample) == noErr, let sample else { return }
+        if let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true) as NSArray?,
+           let first = attachments.firstObject as? NSMutableDictionary {
+            first[kCMSampleAttachmentKey_DisplayImmediately as String] = true
+        }
+        // The stream's own frames still waiting for their time go; and a layer iOS stopped takes nothing before a flush.
+        if !layerHasDecoded || layerStopped { displayLayer.flush() }
+        layerHasDecoded = true
+        displayLayer.enqueue(sample)
+        fed.decoded += 1
+    }
+
+    /// What was fed since the last `takeFed`: the stream's frames to the system's layer and to Sill's renderer, each of
+    /// which decodes what it gets, and the renderer's decoded pictures to the layer.
+    struct Fed: Equatable {
+        var system = 0, own = 0, decoded = 0
+        var line: String { "\(system) decoded by iOS's layer, \(own) by Sill's renderer, \(decoded) shared with the layer" }
+    }
+    private var fed = Fed()
+
+    /// On `renderQueue`.
+    func takeFed() -> Fed {
+        defer { fed = Fed() }
+        return fed
     }
 
     /// Session over: drop the picture and forget the format so the next Mac starts clean. (A frozen picture
@@ -556,6 +650,7 @@ final class HEVCDisplayView: UIView {
         #if DEBUG
         interruptedAt = nil
         #endif
+        stopSharing()
         displayLayer.flushAndRemoveImage()
         ownRenderer?.clear()
         clearAfterSystem?.clear()       // a handover's kept picture ends with the session
@@ -598,8 +693,11 @@ final class HEVCDisplayView: UIView {
         let resuming = waitingForKeyframe
         if waitingForKeyframe {
             decodeTimer = nil           // what follows no longer builds on what it decoded
-            guard isKeyframe else { waitedCount += 1; return }
-            waitingForKeyframe = false
+            guard isKeyframe || bridge != nil else { waitedCount += 1; return }
+            if isKeyframe {
+                waitingForKeyframe = false
+                stopSharing()           // the layer decodes for itself from here on
+            }
         }
         #if DEBUG
         if HDRTest.logs, isKeyframe, hdr.isOn { measure(data, desc) }
@@ -656,12 +754,26 @@ final class HEVCDisplayView: UIView {
         // Never an HDR picture, which it would draw in 8 bits with its light wrong: the client gives those to the system's
         // layer alone (`onHDR`), a moment after their format came.
         var back = resuming
+        if let bridge {
+            // The system's layer waits for its keyframe (`useRoute`): the renderer it takes over from decodes this one for it.
+            clock.came(at: arrived, own: true, stamp: stamp, turn: turn)
+            if bridge.decode(sample, isKeyframe: false, arrived: arrived, at: turn?.at) == .wait { waitedCount += 1 } else {
+                fed.own += 1
+                shareSoon()
+            }
+            return
+        }
         if let ownRenderer, !hdr.isOn {
             clock.came(at: arrived, own: true, stamp: stamp, turn: turn)
-            switch ownRenderer.decode(sample, isKeyframe: isKeyframe, arrived: arrived, at: turn?.at) {
-            case .wait: if !feedsSystem { waitedCount += 1 }
+            let feed = ownRenderer.decode(sample, isKeyframe: isKeyframe, arrived: arrived, at: turn?.at)
+            switch feed {
+            case .wait: if systemFeed != .stream { waitedCount += 1 }
             case .restart: back = true
             case .decode: break
+            }
+            if feed != .wait {
+                fed.own += 1
+                if systemFeed == .decoded { shareSoon() }
             }
         } else {
             if decodeTimer == nil, isKeyframe, clock.timesDecoding(at: arrived) {
@@ -669,7 +781,7 @@ final class HEVCDisplayView: UIView {
             }
             if let timer = decodeTimer, !timer.decode(sample, arrived: arrived) { decodeTimer = nil }
         }
-        guard feedsSystem else {
+        guard systemFeed == .stream else {
             if back { onPictureBack?() }
             return
         }
@@ -685,7 +797,9 @@ final class HEVCDisplayView: UIView {
         if checkLayer("at a frame", failedToDecode: lost, droppingKeyframe: resuming) { return }
         if resuming { resumedAt = CACurrentMediaTime() }
         if ownRenderer == nil || hdr.isOn { clock.came(at: arrived, own: false, stamp: stamp, turn: turn) }
+        if layerHasDecoded { displayLayer.flush(); layerHasDecoded = false }     // the renderer's last picture stays up until this one
         displayLayer.enqueue(sample)
+        fed.system += 1
         if resuming { systemShowed() }      // a renderer it took over from goes once this frame shows
         if resuming {
             #if DEBUG
@@ -714,9 +828,19 @@ final class HEVCDisplayView: UIView {
     @discardableResult
     func checkLayer(_ why: String, failedToDecode: Error? = nil, droppingKeyframe: Bool = false) -> Bool {
         guard formatDescription != nil else { return false }    // no picture yet: nothing to lose
-        guard feedsSystem else { return false }     // Picture Smoothing alone draws: the layer holds nothing
+        guard systemFeed != .nothing else { return false }     // Picture Smoothing alone draws: the layer holds nothing
         let failed = displayLayer.status == .failed || displayLayer.error != nil
         let needsFlush = displayLayer.requiresFlushToResumeDecoding
+        if systemFeed == .decoded {
+            // It decodes nothing, so it needs no keyframe: the renderer's newest picture again, a moment later, which
+            // flushes it first (`shareDecoded`). The renderer asks for its own keyframe when its decoder is gone.
+            guard layerStopped else { return false }
+            #if DEBUG
+            print("display: the covered layer was interrupted \(why): the renderer's picture goes onto it again")
+            #endif
+            shareSoon()
+            return true
+        }
         guard failed || needsFlush || failedToDecode != nil else { return false }
         #if DEBUG
         let what = failedToDecode.map { "could not decode a frame (\(($0 as NSError).code))" }
@@ -731,6 +855,11 @@ final class HEVCDisplayView: UIView {
         if droppingKeyframe { onPictureBack?() }    // first: both reach the client in this order
         onNeedsKeyframe?()
         return true
+    }
+
+    /// The layer takes no picture before a flush. On `renderQueue`.
+    private var layerStopped: Bool {
+        displayLayer.status == .failed || displayLayer.error != nil || displayLayer.requiresFlushToResumeDecoding
     }
 
     #if DEBUG

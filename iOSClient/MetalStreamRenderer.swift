@@ -231,6 +231,13 @@ final class MetalStreamRenderer {
         return feed
     }
 
+    /// The newest frame decoded, drawn or not yet, for the system's layer (PictureSmoothing.SystemFeed.decoded), in whatever
+    /// format the decoder gives; nil after `blank`, `clear` and a new format, until the next one. Any thread.
+    var newestDecoded: CVPixelBuffer? {
+        lock.lock(); defer { lock.unlock() }
+        return held.last?.image ?? pending?.image ?? last
+    }
+
     /// The decoder is gone (iOS invalidates a hardware decoder in the background; nil: none could be made): made again at
     /// the next keyframe, which is asked for once. Any thread.
     private func markBroken(_ status: OSStatus?, generation gen: Int) {

@@ -592,7 +592,7 @@ without it and with it, by iOS's layer and Sill's renderer, `even` with each of 
 on a screen asked for the stream's rate and for others (`askN`), with the hand at it now and then (`hand`); its cases' words `bare`, `leadN` and `look` are
 in FrameTest.swift; `-SillSettingsScroll evenmotion`, its row, which needs `-SillScreenFPS 120` on a simulator), `-SillLatency 1` (docs/latency-plan.md, DEBUG: in a session, how long after the Mac draws something this screen shows it, and a tap there and
 back, with `Scripts/latency/build.sh codewindow`'s window on the desktop shown; `picture` or `taps`: one of the two; `-SillLatencySeconds N` a
-stretch, 8; `-SillLatencyTaps N`, the test clicks by itself, for the simulator), `-SillFrameLog 1` (each second's "frames: 118 came, …": what became of them, FramePace.Second),
+stretch, 8; `-SillLatencyTaps N`, the test clicks by itself, for the simulator), `-SillFrameLog 1` (each second's "frames: 118 came, …": what became of them, FramePace.Second; and "fed: …": how many iOS's layer and Sill's renderer each decoded, and how many decoded pictures the layer was given; `-SillFrameTest pip` compares the ways without a Mac),
 `-SillRecording count|starting|on|low` (the mock's recording of the stream, #284: the count, "Starting…",
 the light, the light low on space, over the picture and as the row pinned at the top of Settings; no
 recorder runs), `-SillRecordingNote saved|parts|left|ended|space|failed|gaveup|nospace` (the note after
