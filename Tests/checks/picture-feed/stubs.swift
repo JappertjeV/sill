@@ -1,0 +1,35 @@
+// Stand-ins for what the display view knows of the app beside the picture: the screen's clock, which here times nothing, and the client.
+import UIKit
+import CoreMedia
+import StreamProtocol
+final class FrameClock {
+    var paces = false
+    func register(in w: UIWindow?) {}
+    func follow(_ s: UIWindowScene?, stream: Int?, counting: Bool) {}
+    func sized() {}
+    func turn(at: Double) -> FramePace.Cushion.Turn? { nil }
+    func counts(at: Double) -> Bool { false }
+    func timesDecoding(at: Double) -> Bool { false }
+    func decodes(in: Double) {}
+    func came(at: Double, own: Bool, stamp: Double = .nan, turn: FramePace.Cushion.Turn? = nil) {}
+    func decoded(arrived: Double, at: Double) {}
+    func replaced() {}
+    func presented(arrived: Double, at: Double) {}
+    func layer(_ m: (Int, Int)?, at: Double) {}
+}
+enum Moves { static func moved() {} }
+final class StreamClient { struct CursorShape { var image: UIImage; var size: CGSize; var hotspot: CGPoint } }
+
+/// What the system's layer was given last (run.sh's probe): a decoded picture's grey, -1 for a frame of the stream, nil once emptied.
+var given: Int?
+/// A flat picture's grey, in video range as main.swift made it.
+func luma(_ b: CVPixelBuffer?) -> Int? {
+    guard let b else { return nil }
+    CVPixelBufferLockBaseAddress(b, .readOnly); defer { CVPixelBufferUnlockBaseAddress(b, .readOnly) }
+    if CVPixelBufferIsPlanar(b) {
+        let v = Double(CVPixelBufferGetBaseAddressOfPlane(b, 0)!.load(fromByteOffset: 4000, as: UInt8.self))
+        return Int((v / 255 * 219 + 16).rounded())     // `run.sh`'s second build
+    }
+    let v = Double(CVPixelBufferGetBaseAddress(b)!.load(fromByteOffset: 4001, as: UInt8.self))    // BGRA: back to video range
+    return Int((v / 255 * 219 + 16).rounded())
+}
