@@ -194,8 +194,8 @@ extension PictureSmoothing {
     /// up until the one that starts has its first frame (the next keyframe, up to 2 s away for a still window), never
     /// black meanwhile. `keepSystem`: the system layer's picture stays (not flushed) until Sill's renderer has drawn;
     /// `keepOwn`: the renderer's layer stays, its last frame on it, until the system's layer shows one, and is cleared
-    /// then, also where the layer had the renderer's pictures (Picture in Picture offered): it still decodes nothing itself. A
-    /// path that goes on being fed has its picture up anyway: nothing is kept for it.
+    /// then. A path that goes on being fed has its picture up anyway, and so has the system's layer where the renderer shared
+    /// its pictures with it (Picture in Picture offered): nothing is kept for it, and it goes on getting them (`bridges`).
     struct Handover: Equatable {
         var keepSystem: Bool
         var keepOwn: Bool
@@ -203,7 +203,7 @@ extension PictureSmoothing {
 
     static func handover(from: Route, to: Route) -> Handover {
         Handover(keepSystem: from.system == .stream && !from.own && to.own && to.system == .nothing,
-                 keepOwn: from.own && from.system != .stream && to.system == .stream && !to.own)
+                 keepOwn: from.own && from.system == .nothing && to.system == .stream && !to.own)
     }
 
     /// The system's layer takes over from pictures the renderer shared with it (Picture in Picture starts): it can decode

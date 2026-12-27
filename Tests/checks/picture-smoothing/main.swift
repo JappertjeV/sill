@@ -143,7 +143,7 @@ check(S.handover(from: sys, to: own) == H(keepSystem: true, keepOwn: false), "Au
 check(S.handover(from: own, to: sys) == H(keepSystem: false, keepOwn: true), "a level to Automatic: the renderer's picture stays until the system's layer shows one")
 check(S.handover(from: sys, to: both) == H(keepSystem: false, keepOwn: false), "the system's layer gets the renderer's pictures over its own last one: nothing to keep")
 check(S.handover(from: both, to: own) == H(keepSystem: false, keepOwn: false), "the renderer already drawing: nothing to keep")
-check(S.handover(from: both, to: sys) == H(keepSystem: false, keepOwn: true), "Picture in Picture's start: the renderer goes on until the system's layer decodes for itself")
+check(S.handover(from: both, to: sys) == H(keepSystem: false, keepOwn: false), "Picture in Picture's start: the system's layer already has its picture")
 check(S.handover(from: own, to: both) == H(keepSystem: false, keepOwn: false), "the renderer goes on: nothing to keep")
 for r in [own, both, sys] { check(S.handover(from: r, to: r) == H(keepSystem: false, keepOwn: false), "no change: nothing kept (\(r))") }
 

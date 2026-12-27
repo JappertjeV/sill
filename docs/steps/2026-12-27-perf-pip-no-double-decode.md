@@ -36,11 +36,15 @@ frames fed as fast as a 120 fps stream; the machine was busy, so they took 2.4 t
 The same with a decoder that gives 420f. Apart from the check, a layer in a small window on the Mac took decoded pictures (BGRA and 420f), a
 flush, the stream's frames from a keyframe and decoded pictures again, kept its last picture over each flush and never failed.
 
-Reviewed by a second model before the pull request (GPT-6.3 Astra), which found eight things, all mended: the session's clean-up ran on main
-beside the timer and could be followed by an old picture (now on the network queue); an HDR keyframe lost before its route; "the picture is
-back" said for a keyframe no decoder could take, which ended the asks (older than this branch); a renderer that no longer decodes still asking;
-a slow last frame missed; a clean-up that hit the next Picture in Picture's decoder; the bridge drawing with the GPU in the background; and
-counts and checks that claimed more than they showed. Each but the drawing has a check in `picture-feed` or `picture-smoothing`.
+Reviewed twice before the pull request by a second model (GPT-6.3 Astra), which found eight things, then six in how they were mended. All are
+mended; the last six were not looked at a third time. The ones worth knowing for later work here:
+- The session's clean-up ran on main beside the timer, and an old picture could follow it: `clear` runs on the network queue now.
+- HDR: the curve is known on the network queue before main tells the route, so the layer's feed follows the curve (`systemFeed`), and a late
+  route for an SDR picture starts nothing over an HDR one.
+- A keyframe that no decoder took was said to be "the picture is back", which ended the asks for another (older than this branch); and an
+  ask heard after the keyframe it was for had come would have stayed open for good.
+- The bridge is no layer that is kept: the renderer's layer goes as Picture in Picture starts (or Automatic is chosen), and it draws nothing.
+Each has a check in `picture-feed` but the drawing, and the reading of the last picture together with whether one is still being decoded.
 
 Not counted: with Automatic and Even Motion `DecodeTimer` decodes the first 24 frames after some keyframes beside iOS's layer, as before.
 

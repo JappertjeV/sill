@@ -7,10 +7,10 @@ MODEL = "iOSClient/PictureSmoothing.swift"; SHADER = "iOSClient/StreamShader.swi
 MUTANTS = [
     ("the system's picture flushed at once (black until the keyframe)", MODEL, "Handover(keepSystem: from.system == .stream && !from.own && to.own && to.system == .nothing,",
      "Handover(keepSystem: false,"),
-    ("the renderer cleared at once (black until the keyframe)", MODEL, "keepOwn: from.own && from.system != .stream && to.system == .stream && !to.own)", "keepOwn: false)"),
+    ("the renderer cleared at once (black until the keyframe)", MODEL, "keepOwn: from.own && from.system == .nothing && to.system == .stream && !to.own)", "keepOwn: false)"),
     ("the system's picture kept though the renderer already drew", MODEL, "keepSystem: from.system == .stream && !from.own", "keepSystem: from.system != .nothing"),
     ("the system's picture kept to be flushed though it gets the renderer's", MODEL, "to.own && to.system == .nothing,", "to.own,"),
-    ("the renderer let go as Picture in Picture starts", MODEL, "keepOwn: from.own && from.system != .stream", "keepOwn: from.own && from.system == .nothing"),
+    ("the renderer kept though the system's layer already had a picture", MODEL, "keepOwn: from.own && from.system == .nothing", "keepOwn: from.own"),
     ("no bridge as Picture in Picture starts", MODEL, "from.own && from.system == .decoded && to == .systemOnly && !waiting && !frozen", "false"),
     ("a bridge over a locked Mac's cover", MODEL, "to == .systemOnly && !waiting && !frozen", "to == .systemOnly && !frozen"),
     ("a bridge while paused", MODEL, "to == .systemOnly && !waiting && !frozen", "to == .systemOnly && !waiting"),

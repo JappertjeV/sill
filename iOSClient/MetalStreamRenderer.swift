@@ -233,20 +233,29 @@ final class MetalStreamRenderer {
             self?.decoded(status: status, image: image, generation: gen, arrived: arrived, at: at, draws: draws)
         }
         // A new decoder gone at once: the picture is not back.
-        if PictureSmoothing.sessionBroken(status) { markBroken(status, generation: gen); return .wait }
+        // And a frame refused at once is never handed back (VideoToolbox's word); a refused keyframe leaves nothing for the
+        // frames after it to build on, so the next one is asked for too.
+        if status != noErr { handedBack(generation: gen) }
+        if PictureSmoothing.sessionBroken(status) || (status != noErr && isKeyframe) { markBroken(status, generation: gen); return .wait }
         if status != noErr { sayDecodeFailure(status) }
         return feed
     }
 
     /// The newest frame decoded, drawn or not yet, for the system's layer (PictureSmoothing.SystemFeed.decoded), in whatever
-    /// format the decoder gives; nil after `blank`, `clear` and a new format, until the next one. Any thread.
-    var newestDecoded: CVPixelBuffer? {
+    /// format the decoder gives; nil after `blank`, `clear` and a new format, until the next one. `decoding`: a newer one is
+    /// on its way (the two read together, or the last frame could come between). Any thread.
+    var newestDecoded: (image: CVPixelBuffer?, decoding: Bool) {
         lock.lock(); defer { lock.unlock() }
-        return held.last?.image ?? pending?.image ?? last
+        return (held.last?.image ?? pending?.image ?? last, underway > 0)
     }
 
-    /// A newer one is being decoded. Any thread.
-    var isDecoding: Bool { lock.lock(); defer { lock.unlock() }; return underway > 0 }
+    /// The decoder is gone and no keyframe has started a new one since. Any thread.
+    var isBroken: Bool { lock.lock(); defer { lock.unlock() }; return broken }
+
+    /// The decoder is through with a frame that gave no picture. Any thread.
+    private func handedBack(generation gen: Int) {
+        lock.lock(); if gen == generation, underway > 0 { underway -= 1 }; lock.unlock()
+    }
 
     /// The decoder is gone (iOS invalidates a hardware decoder in the background; nil: none could be made): made again at
     /// the next keyframe, which is asked for once. Any thread.
@@ -256,7 +265,7 @@ final class MetalStreamRenderer {
         if first { broken = true }
         lock.unlock()
         guard first else { return }
-        print("smoothing: " + (status.map { "the decoder was invalidated (\($0))" } ?? "no decoder") + "; made again at the next keyframe, asking for one")
+        print("smoothing: " + (status.map { "the decoder was invalidated or refused a keyframe (\($0))" } ?? "no decoder") + "; made again at the next keyframe, asking for one")
         onNeedsKeyframe?()
     }
 
@@ -280,8 +289,8 @@ final class MetalStreamRenderer {
 
     /// VideoToolbox's thread: a frame decoded (or not).
     private func decoded(status: OSStatus, image: CVImageBuffer?, generation gen: Int, arrived: Double, at: Double?, draws: Bool) {
-        lock.lock(); if gen == generation, underway > 0 { underway -= 1 }; lock.unlock()
         guard status == noErr, let image else {
+            handedBack(generation: gen)
             if PictureSmoothing.sessionBroken(status) { markBroken(status, generation: gen) }
             else if status != noErr { sayDecodeFailure(status) }
             return
@@ -291,6 +300,7 @@ final class MetalStreamRenderer {
         #endif
         lock.lock()
         guard gen == generation else { lock.unlock(); return }
+        if underway > 0 { underway -= 1 }       // with its picture, under one lock (`newestDecoded`)
         guard draws else { last = image; pending = nil; held = []; lock.unlock(); return }
         let now = CACurrentMediaTime()
         if let at, at > now + Self.soon {

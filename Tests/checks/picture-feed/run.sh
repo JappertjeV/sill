@@ -27,11 +27,13 @@ build() {       # build FOLDER RENDERER
     sed -e '/^struct StreamView: UIViewRepresentable/,$d' \
         -e 's/displayLayer\.enqueue(sample)$/&; given = luma(CMSampleBufferGetImageBuffer(sample)) ?? -1/' \
         -e 's/displayLayer\.flushAndRemoveImage()/given = nil; &/' \
+        -e 's/displayLayer\.flush()/stopped = false; &/' \
         -e 's/^        displayLayer\.status == \.failed ||/        stopped || &/' "$view" > "$1/HEVCDisplayView.swift"
     sed -e 's/fileprivate static func makeSession(.*{$/&\
         if failing { return nil }/' -e 's/private func decoded(status: OSStatus.*{$/&\
-        if slow > 0 { Thread.sleep(forTimeInterval: slow) }/' "$2" > "$1/Renderer.swift"
-    [ "$(grep -c 'if failing {\|if slow >' "$1/Renderer.swift") $(grep -c 'stopped ||' "$1/HEVCDisplayView.swift")" = "2 1" ] || { echo "FAIL a fault could not be put in"; exit 1; }
+        if slow > 0 { Thread.sleep(forTimeInterval: slow) }/' \
+        -e 's/let status = VTDecompressionSessionDecodeFrame(current,/let status = rejecting ? -12909 : VTDecompressionSessionDecodeFrame(current,/' "$2" > "$1/Renderer.swift"
+    [ "$(grep -c 'if failing {\|if slow >\|rejecting ?' "$1/Renderer.swift") $(grep -c 'stopped ||' "$1/HEVCDisplayView.swift")" = "3 1" ] || { echo "FAIL a fault could not be put in"; exit 1; }
     swiftc "${catalyst[@]}" -I "$module" -L "$module" -lStreamProtocol "$1/HEVCDisplayView.swift" "$1/Renderer.swift" "$here/stubs.swift" "$here/main.swift" \
         iOSClient/{PictureSmoothing,StreamShader,FramePace,FrameCushion,HDRPicture,PictureFit,StreamZoom}.swift -o "$1/check"
 }

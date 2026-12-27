@@ -506,8 +506,8 @@ final class HEVCDisplayView: UIView {
 
     /// The system's layer showed its first frame of a route that took over from a renderer: that one's layer goes, and
     /// it is cleared. Main thread.
-    private func systemShowedOnMain() {
-        guard let gone = leavingRenderer, shownRenderer == nil else { return }
+    private func systemShowedOnMain(_ renderer: MetalStreamRenderer) {
+        guard let gone = leavingRenderer, gone === renderer, shownRenderer == nil else { return }
         leavingRenderer = nil
         gone.layer.removeFromSuperlayer()
     }
@@ -530,7 +530,7 @@ final class HEVCDisplayView: UIView {
         queue.asyncAfter(deadline: .now() + 0.1) { [weak self] in
             guard let self, self.routes == route, self.clearAfterSystem === r else { return }
             DispatchQueue.main.async { [weak self] in
-                self?.systemShowedOnMain()
+                self?.systemShowedOnMain(r)
                 self?.renderQueue?.async { [weak self] in
                     guard let self, self.routes == route, self.clearAfterSystem === r else { return }
                     self.clearAfterSystem = nil
@@ -551,17 +551,18 @@ final class HEVCDisplayView: UIView {
                   handover: PictureSmoothing.Handover = .init(keepSystem: false, keepOwn: false)) {
         guard system != routedFeed || renderer !== ownRenderer else { return }
         routes += 1
-        let starts = (system == .stream && systemFeed != .stream) || (renderer != nil && renderer !== ownRenderer)
+        // Nothing starts over an HDR picture: the layer has it, whatever route from before it comes now.
+        let starts = !hdr.isOn && ((system == .stream && systemFeed != .stream) || (renderer != nil && renderer !== ownRenderer))
         let bridges = PictureSmoothing.bridges(from: .init(system: systemFeed, own: ownRenderer != nil),
                                                to: .init(system: system, own: renderer != nil),
                                                waiting: waitingForKeyframe, frozen: frozen)
-        stopSharing()
+        stopSharing(keeping: renderer)
         if bridges { bridge = ownRenderer }
         // The picture on screen stays until the path that takes over has a frame (PictureSmoothing.handover).
         if renderer !== ownRenderer {
             if let old = ownRenderer {
                 if let earlier = clearAfterSystem, earlier !== old { earlier.clear() }
-                if handover.keepOwn || renderer != nil { clearAfterSystem = old } else { old.clear() }
+                if handover.keepOwn || renderer != nil { clearAfterSystem = old } else if old !== bridge { old.clear() }
             }
             if let renderer, renderer === clearAfterSystem { clearAfterSystem = nil }
             ownRenderer = renderer
@@ -569,7 +570,8 @@ final class HEVCDisplayView: UIView {
             // would be open that no keyframe of the system's layer closes.
             renderer?.onNeedsKeyframe = { [weak self, weak renderer] in
                 self?.renderQueue?.async {
-                    guard let self, let renderer, renderer === self.ownRenderer || renderer === self.bridge else { return }
+                    // Nor when a keyframe that came meanwhile started a new decoder already.
+                    guard let self, let renderer, renderer === self.ownRenderer || renderer === self.bridge, renderer.isBroken else { return }
                     self.onNeedsKeyframe?()
                 }
             }
@@ -578,7 +580,7 @@ final class HEVCDisplayView: UIView {
         }
         routedFeed = system
         flushAfterOwn = handover.keepSystem
-        if system == .nothing, !handover.keepSystem { displayLayer.flushAndRemoveImage() }
+        if systemFeed == .nothing, !handover.keepSystem { displayLayer.flushAndRemoveImage() }
         if system == .decoded || bridge != nil {        // the newest there is, now
             shareDecoded()
             shareSoon()
@@ -612,25 +614,33 @@ final class HEVCDisplayView: UIView {
         guard let time, let queue = renderQueue else { return }
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            self.shareDecoded()
+            let decoding = self.shareDecoded()
             let now = CACurrentMediaTime()
-            let decoding = (self.systemFeed == .decoded ? self.ownRenderer : self.bridge)?.isDecoding ?? false
             self.look(at: self.sharing.looked(now: now, every: self.sharingEvery, decoding: decoding), from: now)
         }
         sharingLook = work
         queue.asyncAfter(deadline: .now() + max(0, time - now), execute: work)
     }
 
-    /// No picture of the renderer's goes onto the layer from here on, until a frame comes that says so. On `renderQueue`.
-    private func stopSharing() {
+    /// No picture of the renderer's goes onto the layer from here on, until a frame comes that says so, and a bridge is over:
+    /// its renderer is cleared, unless it is the one coming (`keeping`). On `renderQueue`.
+    private func stopSharing(keeping renderer: MetalStreamRenderer? = nil) {
         sharingLook?.cancel(); sharingLook = nil
         sharing.stop()
+        if let bridge, bridge !== renderer { bridge.clear() }
         bridge = nil
     }
 
-    /// The renderer's newest picture onto the system's layer, shown at once. On `renderQueue`.
-    private func shareDecoded() {
-        guard let image = (systemFeed == .decoded ? ownRenderer : bridge)?.newestDecoded else { return }
+    /// The renderer's newest picture onto the system's layer, shown at once. True while a newer one is being decoded. On
+    /// `renderQueue`.
+    @discardableResult
+    private func shareDecoded() -> Bool {
+        guard let newest = (systemFeed == .decoded ? ownRenderer : bridge)?.newestDecoded else { return false }
+        if let image = newest.image { share(image) }
+        return newest.decoding
+    }
+
+    private func share(_ image: CVPixelBuffer) {
         var format: CMVideoFormatDescription?
         CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: image, formatDescriptionOut: &format)
         var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: .invalid, decodeTimeStamp: .invalid)

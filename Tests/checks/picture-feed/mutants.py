@@ -21,14 +21,19 @@ MUTANTS = [
     ("an HDR keyframe lost before its route", "{ hdr.isOn ? .stream : routedFeed }", "{ routedFeed }"),
     ("the renderer's layer left over an HDR picture", "            if system == .stream, !waitingForKeyframe { systemShowed() }\n", ""),
     ("said to be back with no decoder", "waitedCount += 1; back = false }", "waitedCount += 1 }"),
-    ("a renderer that stopped decoding still asks", "guard let self, let renderer, renderer === self.ownRenderer || renderer === self.bridge else { return }", "guard let self else { return }"),
+    ("a renderer that stopped decoding still asks", "guard let self, let renderer, renderer === self.ownRenderer || renderer === self.bridge, renderer.isBroken else { return }", "guard let self else { return }"),
     ("a clean-up clears the next route's decoder", "guard let self, self.routes == route, self.clearAfterSystem === r else { return }\n            DispatchQueue", "guard let self else { return }\n            DispatchQueue",
      "guard let self, self.routes == route, self.clearAfterSystem === r else { return }\n                    self", "guard let self else { return }\n                    self"),
     ("a lock leaves the renderer's last picture", "        clearAfterSystem?.blank() ", "        // "),
     ("an interrupted covered layer left alone", "            shareSoon()\n            return true\n", "            return true\n"),
-    ("a slow last picture never shared", "?.isDecoding ?? false", "?.isDecoding == nil"),
+    ("a slow last picture never shared", "        return newest.decoding\n", "        return false\n"),
+    ("an ask heard after a new decoder started", ", renderer.isBroken else", " else"),
+    ("a late SDR route over an HDR picture", "let starts = !hdr.isOn && (", "let starts = ("),
+    ("a refused keyframe said to be back", RENDERER, " || (status != noErr && isKeyframe)", ""),
+    ("a refused frame counted as decoding", RENDERER, "        if status != noErr { handedBack(generation: gen) }\n", ""),
+    ("a stopped layer never flushed", "if !layerHasDecoded || layerStopped {", "if !layerHasDecoded {"),
     ("frames never counted as decoding", RENDERER, "if current != nil { underway += 1 }", ""),
-    ("frames decoding for ever", RENDERER, "if gen == generation, underway > 0 { underway -= 1 }", ""),
+    ("frames decoding for ever", RENDERER, "        if underway > 0 { underway -= 1 }       // with its picture", "        // with its picture"),
 ]
 caught = 0
 for name, *change in MUTANTS:
