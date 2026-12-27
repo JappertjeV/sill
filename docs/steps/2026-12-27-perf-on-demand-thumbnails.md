@@ -23,7 +23,23 @@ An older device says nothing and gets thumbnails all the time; an older Mac (gen
 
 ## Numbers
 
-VERIFY
+Simulated by the code's own rules (`Tests/checks/thumbnail-demand`): 42 windows, the streamed one moving, one minute.
+
+| | before | now |
+|---|---|---|
+| captures and JPEGs a minute, strip shown | 440 | 440 |
+| the same, strip out of sight | 440 | 0 |
+| thumbnails a device keeps after 1,000 windows, ten open at a time (5 kB each) | 1,000 (5,000 kB) | 10 (50 kB) |
+
+Not measured on real windows: no process here had Screen Recording. `thumb.taken` in the log's second lines counts the captures,
+beside `thumb.sent` and `thumb.same`; before this branch the two of those together were about the captures.
+
+## Verified, and not
+
+- `swift build -c release`, the iOS app (simulator, Debug), every pure check, `Scripts/quiet-check/run.sh` (two devices and an older
+  one on loopback: the Mac says when it takes none and when again), and the mutants of `thumbnail-demand` and of `DeviceTakes`.
+- GPT-6.3 Astra's review: an iPad window in the background, a capture that ends after its window closed, and the wiring no check saw.
+- Not tried: a real device (that each layout says it as its strip goes and comes), real captures, any battery or CPU figure.
 
 ## Beside the Trackpad Only branch
 
