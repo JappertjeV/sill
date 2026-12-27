@@ -1,2 +1,3 @@
 flags: -package-name sill
 Sources/SillHost/KeyframeInterval.swift
+iOSClient/KeyframeRecovery.swift

@@ -200,7 +200,8 @@ public struct ClientStats: Codable, Hashable {
     public var rttMaxMs: Int?
     /// This device records the stream (#284, docs/recording-plan.md): true in every report from the
     /// recording's light ("Starting…" included) until its movie is closed, and left out otherwise, never
-    /// false. Display only: a host shows it in its menu and its log (RecordingNotice) and acts on nothing.
+    /// false. A host shows it in its menu and its log (RecordingNotice), and keeps
+    /// the encoder's own keyframes close meanwhile (KeyframeInterval); it refuses and withholds nothing for it.
     /// Nil from every device before it, and a host before it skips the key.
     public var recording: Bool?
     /// The Mac's sound (kind 43): that second's median of how far the sound trailed the picture as the

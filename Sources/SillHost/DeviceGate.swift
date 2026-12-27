@@ -45,11 +45,13 @@ package enum DeviceGate {
         version(hello) >= floor
     }
 
-    /// Whether this device asks for a keyframe when its picture is interrupted (kind 44, in every released build from 0.6;
-    /// 0.5 and 0.5.1, live on the App Store, wait for the stream's next one). A device that says no version is taken as one
+    /// Whether this device asks for a keyframe whenever its picture is interrupted (kind 44, in every released build from 0.6;
+    /// 0.5 and 0.5.1, live on the App Store, wait for the stream's next one). 0.6.0 is not one: it takes its picture off while
+    /// another user is on the Mac's screen and does not ask, and with the off-console view on, which it does not know, the
+    /// stream goes on without a new first keyframe. A device that says no version is taken as one
     /// that does not: it then gets keyframes as often as it always did (KeyframeInterval).
     package static func asksForKeyframes(_ hello: Hello?) -> Bool { version(hello) >= asksFrom }
-    private static let asksFrom = SillVersion("0.6")!
+    private static let asksFrom = SillVersion("0.6.1")!
 
     /// Whether the next refusal of a source is slowed, given how many times it was refused within
     /// the last `loopWindow`.

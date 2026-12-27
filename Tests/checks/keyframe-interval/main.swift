@@ -27,12 +27,52 @@ check(K.seconds(stored: "4") == 4 && K.seconds(stored: "120") == 120, "the defau
 check(["", "x", "0", "-4", "3", "3601", "4.5"].allSatisfy { K.seconds(stored: $0) == K.long }, "any other value: the long interval")
 
 // Who needs them close.
-check(!K.Device(keyframes: 2).needsClose, "a device with its picture whole, past its first keyframe: no need")
-check(K.Device(waits: true, keyframes: 2).needsClose, "one that waits for a keyframe")
-check(K.Device(records: true, keyframes: 2).needsClose, "one that records the stream")
-check(K.Device(asks: false, keyframes: 2).needsClose, "one that cannot ask for a keyframe (before kind 44)")
-check(K.Device(keyframes: 0).needsClose && K.Device(keyframes: 1).needsClose,
-      "one that has had none, or only its first: its second comes as soon as before (Even Motion times the decoder on it)")
+check(!K.Device(settled: true).needsClose, "a device with its picture whole, past its first keyframe: no need")
+check(K.Device(waits: true, settled: true).needsClose, "one that waits for a keyframe")
+check(K.Device(records: true, settled: true).needsClose, "one that records the stream")
+check(K.Device(asks: false, settled: true).needsClose, "one that cannot ask for a keyframe (before kind 44)")
+check(K.Device(settled: false).needsClose, "one that has had no keyframe a few seconds into its stream")
+check(K.Device(askedAgo: 0, settled: true).needsClose && K.Device(askedAgo: 39.9, settled: true).needsClose
+      && !K.Device(askedAgo: 40, settled: true).needsClose, "one that asked for a keyframe, for 40 s")
+check(K.afterAsk > KeyframeRecovery.longestSpacing + KeyframeRecovery.shortestWait,
+      "that is longer than a device whose asks bring nothing ever waits between two")
+
+// A stream's start (review of 2026-12-28, finding 3): two keyframes in a row, as a second device's connect makes, are one start.
+func settled(_ at: [Double]) -> Bool { var s = K.Start(); for t in at { s.keyframeSent(now: t) }; return s.settled }
+check(!settled([]) && !settled([10]) && !settled([10, 10.4]) && !settled([10, 10.4, 12.9]), "keyframes in a stream's first 3 s do not settle a device")
+check(settled([10, 13]) && settled([10, 11, 13.5]), "one 3 s after the first or later does")
+
+// The device's own recovery (iOSClient/KeyframeRecovery) against the rule, 60 fps for 3 minutes (the same review, finding 1). Its
+// picture fails again 0.1 s after each keyframe until `heals`; `answers`: whether its asks reach the encoder. The host does not see
+// it wait. The longest time without a keyframe while it fails, and how many came in the last minute.
+func recovers(answers: Bool, heals: Double, rule: Bool = true) -> (gap: Double, late: Int) {
+    var k = K(), r = KeyframeRecovery(), askedAt: Double?, forced = false, failAt: Double? = 30, keys: [Double] = [0]
+    for i in 1...10_800 {
+        let t = Double(i) / 60
+        if let f = failAt, t >= f { failAt = nil; r.interrupted(now: t) }
+        if case .askNow = r.consider(now: t, active: true, streaming: true, wait: KeyframeRecovery.shortestWait) {
+            askedAt = t
+            if answers { forced = true }
+        }
+        let close = rule && K.Device(askedAgo: askedAt.map { t - $0 }, settled: true).needsClose
+        let own = t - keys.last! >= Double(K.long)
+        let made = k.handed(fps: 60, close: close, keyframe: forced || own)
+        if made || forced || own {
+            forced = false
+            keys.append(t)
+            r.pictureBack(now: t, active: true)
+            if t >= 30, t < heals { failAt = t + 0.1 }
+        }
+    }
+    let failing = [30] + keys.filter { $0 > 30 && $0 <= heals }
+    return (zip(failing, failing.dropFirst()).map { $1 - $0 }.max() ?? .infinity, keys.filter { $0 > 120 }.count)
+}
+for (label, answers) in [("fails again after each keyframe", true), ("fails again, its asks lost", false)] {
+    let now = recovers(answers: answers, heals: 100), without = recovers(answers: answers, heals: 100, rule: false)
+    check(now.gap <= 4.2, "a picture that \(label): a keyframe at most every 4 s still (\(now.gap) s; \(without.gap) s with the long interval alone)")
+    check(without.gap > 10, "the long interval alone would leave it longer (\(without.gap) s)")
+}
+check(recovers(answers: true, heals: 31).late <= 3, "a picture back for good: the long interval again within the minute")
 
 // The count.
 check(run(3_600, close: { _ in false }).isEmpty, "nobody needs one: the rule makes none in a minute (the encoder's own long interval stands)")

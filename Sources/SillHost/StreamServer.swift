@@ -108,11 +108,12 @@ final class StreamServer {
         /// next one goes out whatever its queue holds, and no client's skipped frames count against
         /// its link meanwhile (LinkJudge: that wait is the connect or a restart, not the link).
         var awaitingFirstKeyframe = true
-        /// For the encoder's own keyframes (KeyframeInterval): whether it can ask for one (its hello's version), whether it
-        /// says it records the stream (ClientStats.recording), and how many of this stream's it was sent.
+        /// For the encoder's own keyframes (KeyframeInterval): whether it can ask for one (its hello's version), when it last
+        /// did (uptime), whether it says it records the stream (ClientStats.recording), and this stream's first ones.
         var asksForKeyframes = false
+        var askedForKeyframeAt: TimeInterval?
         var records = false
-        var keyframesSent = 0
+        var keyframeStart = KeyframeInterval.Start()
         /// Remote clients: a frame was dropped for it and a keyframe should be asked for, when
         /// `remoteKeyframeDue` (at most every 2 s across all remote clients, later beside a home one).
         var keyframeWanted = false
@@ -1974,7 +1975,7 @@ final class StreamServer {
             for client in clients.values {
                 client.needsKeyframe = true
                 client.awaitingFirstKeyframe = true
-                client.keyframesSent = 0
+                client.keyframeStart = KeyframeInterval.Start()
                 client.catalog.pictureDue(now: ProcessInfo.processInfo.systemUptime)
             }
         }
@@ -2412,6 +2413,7 @@ final class StreamServer {
                     self.lastInputAt = Date().timeIntervalSince1970
                     if self.tickTimer == nil { self.updateTicking() }
                 }
+                if header.kind == .keyframeRequest { client.askedForKeyframeAt = ProcessInfo.processInfo.systemUptime }
                 if header.kind == .ping {
                     // Echo straight back from the network queue: the round trip should measure the
                     // network and nothing else.
@@ -2577,10 +2579,12 @@ final class StreamServer {
     private var close = false
     var keyframesClose: Bool { restLock.withLock { close } }
     private func updateKeyframesClose() {
-        let now = clients.values.contains {
-            $0.connection.state == .ready && !$0.evicted && $0.takes.takesPicture
-                && KeyframeInterval.Device(waits: $0.needsKeyframe, records: $0.records, asks: $0.asksForKeyframes,
-                                           keyframes: $0.keyframesSent).needsClose
+        let uptime = ProcessInfo.processInfo.systemUptime
+        let now = clients.values.contains { client in
+            client.connection.state == .ready && !client.evicted && client.takes.takesPicture
+                && KeyframeInterval.Device(waits: client.needsKeyframe, records: client.records, asks: client.asksForKeyframes,
+                                           askedAgo: client.askedForKeyframeAt.map { uptime - $0 },
+                                           settled: client.keyframeStart.settled).needsClose
         }
         restLock.withLock { close = now }
     }
@@ -3319,7 +3323,7 @@ final class StreamServer {
         }
         if isFrame {
             client.inflightFrames += 1
-            if isKeyframe { client.keyframesSent += 1 }
+            if isKeyframe { client.keyframeStart.keyframeSent(now: ProcessInfo.processInfo.systemUptime) }
             if client.oldestUnackedFrameAt == nil { client.oldestUnackedFrameAt = now }
             lastFrameAt = ProcessInfo.processInfo.systemUptime
             client.frameTimes.handed(at: ProcessInfo.processInfo.systemUptime, keyframe: isKeyframe)

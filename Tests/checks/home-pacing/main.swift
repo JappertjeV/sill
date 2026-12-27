@@ -988,7 +988,7 @@ final class SimDevice {
     var shown: [(t: Double, age: Double)] = []
     var maxPending = 0, sent = 0, dropped = 0, waited = 0
     var decisions: [HomePacing.Decision] = []
-    var records = false, keyframes = 0
+    var records = false, start = KeyframeInterval.Start()
 
     init(mbps: Double, kernel: Int = 1 << 20, changes: [(t: Double, mbps: Double)] = []) {
         rate = mbps * 1e6 / 8; self.kernel = kernel; self.changes = changes
@@ -999,7 +999,7 @@ final class SimDevice {
             frames += 1
             if oldestUnacked == nil { oldestUnacked = t }
             times.handed(at: t, keyframe: keyframe)
-            if keyframe { pacing.keyframeSent(bytes: bytes); keyframes += 1 }
+            if keyframe { pacing.keyframeSent(bytes: bytes); start.keyframeSent(now: t) }
         }
         sill.append(Message(bytes: bytes, left: bytes, frame: frame, keyframe: keyframe, stamp: t))
     }
@@ -1123,7 +1123,7 @@ final class SimHost {
             }
         }
         if ask { if !oldRule { requests.recordRequest(now: t) }; asks.append(t); askPending = true }
-        needsClose = live.contains { KeyframeInterval.Device(waits: $0.needs, records: $0.records, keyframes: $0.keyframes).needsClose }
+        needsClose = live.contains { KeyframeInterval.Device(waits: $0.needs, records: $0.records, settled: $0.start.settled).needsClose }
     }
     func sweep(_ t: Double) {
         guard !oldRule else { return }
@@ -1283,9 +1283,9 @@ do {
         let o = old.devices[0], n = new.devices[0]
         print("   model, a slow device \(label): \(String(format: "%.1f", o.fps(10, 130))) fps and at most \(sec(dark(o))) without a frame every 4 s, "
               + "\(String(format: "%.1f", n.fps(10, 130))) and \(sec(dark(n))) now")
-        check(dark(n) <= max(dark(o), 4) + 1 && n.fps(10, 130) >= o.fps(10, 130) * 0.8 && n.evicted == nil,
-              "model, a slow device \(label): never without a picture for longer than 4 s and a second, its frames within a fifth of before")
-        check(new.keyframesPerSecond(10, 130) <= old.keyframesPerSecond(10, 130) + 0.02, "model, a slow device \(label): no more keyframes than before")
+        check(zip(old.devices, new.devices).allSatisfy { o, n in dark(n) <= 5 && n.fps(10, 130) >= o.fps(10, 130) * 0.8 && n.evicted == nil },
+              "model, a slow device \(label): no device without a picture for longer than 5 s, each one's frames at least four fifths of before")
+        check(new.keyframesPerSecond(10, 130) <= old.keyframesPerSecond(10, 130) + 0.02, "model, a slow device \(label): at most one keyframe in 50 s more than before")
     }
 }
 do {

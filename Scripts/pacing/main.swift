@@ -134,6 +134,9 @@ final class FakeEncoder {
         lock.lock(); defer { lock.unlock() }
         guard forced else { return false }
         forced = false; sinceKey = 0
+        #if KEYFRAME_INTERVAL
+        interval.keyframeCame()
+        #endif
         return true
     }
 }

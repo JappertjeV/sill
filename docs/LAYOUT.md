@@ -454,7 +454,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the engine goes slow after three seconds' worth of frames at the rate it is told, and the tier and level put back
   into the VPS and SPS, which that rate changes; docs/steps/2026-12-22-encoder-second-place.md; pure,
   `Tests/checks/hevc-level`), `KeyframeInterval` (when the encoder makes a keyframe nobody asked for: every 30 s of
-  frames, and every 4 s while a device waits for one, records, cannot ask for one or has had only its first, which
+  frames, and every 4 s while a device waits for one, asked for one just now, records, cannot ask or is at its stream's start, which
   StreamServer's `keyframesClose` says; docs/steps/2026-12-27-perf-home-keyframe-interval.md; pure,
   `Tests/checks/keyframe-interval`, and the model in `Tests/checks/home-pacing`), `EncoderSlowState` (when a session is slow: 25 ms a frame, or longer than the capture's
   own interval while at most nine tenths of the captured frames come back; and whether the

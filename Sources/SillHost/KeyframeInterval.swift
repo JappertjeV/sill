@@ -7,8 +7,8 @@ import Foundation
 /// size each is 1 to 2 MB, a 50 to 100 ms spike in every device's frame age (docs/steps/2026-09-22-trackpad-stutter.md,
 /// cause 2), and nearly all of them were for nobody: a device that joins, loses a frame or has its picture interrupted
 /// asks for its own. So the encoder's own interval is `long`, and `close` stays for as long as a device needs it
-/// (`Device.needsClose`): it is what a request that was lost, a slow device beside one that keeps up, a movie being
-/// recorded and a device that cannot ask have leaned on.
+/// (`Device.needsClose`): it is what a request that was lost, a picture that fails again after each keyframe, a slow device
+/// beside one that keeps up, a movie being recorded and a device that cannot ask have leaned on.
 ///
 /// Counted in frames, as VideoToolbox counts: a still window makes none, as before.
 package struct KeyframeInterval {
@@ -16,6 +16,11 @@ package struct KeyframeInterval {
     package static let long = 30
     /// The same while a device needs them close: what every stream had before.
     package static let close = 4
+
+    /// After a device asked for a keyframe (kind 44) they stay close this long. One whose picture fails again after each
+    /// keyframe, or whose ask is lost, asks ever less often, every 32 s in the end (its KeyframeRecovery.longestSpacing, and 4 s
+    /// more for an answer): in between only the encoder's own keyframes bring its picture back, and the host does not see it wait.
+    package static let afterAsk: TimeInterval = 40
 
     /// The defaults key for comparing on one Mac (`defaults write me.saffer.sill.mac Sill.keyframeSeconds 4`: as before
     /// 2026-12-27), a whole number of seconds from `close` to an hour; read when an encoder session is made.
@@ -36,18 +41,32 @@ package struct KeyframeInterval {
         /// It records the stream: the keyframes are where its movie can be sought, and where a recording that lost a
         /// frame goes on.
         package var records: Bool
-        /// It asks for a keyframe when its picture is interrupted (kind 44, DeviceGate.asksForKeyframes).
+        /// It asks for a keyframe whenever its picture is interrupted (DeviceGate.asksForKeyframes).
         package var asks: Bool
-        /// Keyframes of this stream it was sent. Until its second it needs them close: a device times its decoder over the
-        /// frames after a keyframe, for Even Motion, and at a stream's first it does not know the screen's rhythm yet
-        /// (FrameClock.timesDecoding).
-        package var keyframes: Int
+        /// Seconds since it last asked for one; nil: never.
+        package var askedAgo: TimeInterval?
+        /// It had a keyframe a few seconds into this stream (`Start`).
+        package var settled: Bool
 
-        package init(waits: Bool = false, records: Bool = false, asks: Bool = true, keyframes: Int) {
-            self.waits = waits; self.records = records; self.asks = asks; self.keyframes = keyframes
+        package init(waits: Bool = false, records: Bool = false, asks: Bool = true, askedAgo: TimeInterval? = nil, settled: Bool) {
+            self.waits = waits; self.records = records; self.asks = asks; self.askedAgo = askedAgo; self.settled = settled
         }
 
-        package var needsClose: Bool { waits || records || !asks || keyframes < 2 }
+        package var needsClose: Bool { waits || records || !asks || askedAgo.map { $0 < KeyframeInterval.afterAsk } == true || !settled }
+    }
+
+    /// One device's keyframes at the start of a stream. A device times its decoder over the frames after a keyframe, for Even
+    /// Motion, and at a stream's first it does not know the screen's rhythm yet (FrameClock.timesDecoding); one that a second
+    /// device's connect brings right behind it is as early. So they stay close until one came `after` the first or later.
+    package struct Start {
+        package static let after: TimeInterval = 3
+        private var firstAt: TimeInterval?
+        package private(set) var settled = false
+        package init() {}
+        package mutating func keyframeSent(now: TimeInterval) {
+            guard let first = firstAt else { firstAt = now; return }
+            if now - first >= Self.after { settled = true }
+        }
     }
 
     /// Frames handed to the encoder since the last keyframe, or since a device began to need them close if that is later.
@@ -67,6 +86,7 @@ package struct KeyframeInterval {
         return true
     }
 
-    /// A keyframe came out of the encoder, its own among them.
+    /// A keyframe came out of the encoder, its own among them. The next frame or two may have gone in before it was back, and
+    /// are then not counted: the one after comes that much later, never sooner.
     package mutating func keyframeCame() { frames = 0 }
 }
