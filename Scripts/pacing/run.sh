@@ -5,7 +5,7 @@
 #   - the host (main.swift, built by build.sh): StreamServer.swift as it is at BASE (base) and in
 #     the working tree (new), serving a remote session over RemoteTLS's TLS 1.3 parameters (home: a
 #     home client over plain TCP), fed fake frames of the case's sizes (a keyframe when asked for
-#     and every 4 s);
+#     and at the encoder's own interval, KeyframeInterval.swift's where a side has it, else 4 s);
 #   - bottleneck.py: a downlink of R Mbit/s behind a Q-byte queue, D ms of round trip (or, for the
 #     remote door's slow-link cases, Scripts/sillrelay.py: R Mbit/s read from the host through a
 #     64 KB buffer, D ms of round trip, a blackhole after S s);
@@ -109,7 +109,7 @@
 #            120 fps (only the 120 fps ones overflow the loopback's own buffers)
 #   two6and300, two6and300ret  two devices, each behind its own relay: one on 6 Mbit/s, one on 300
 #            (Balanced and Retina sizes): the one that keeps up gets no more keyframes than the
-#            encoder's own (one every 4 s), the slow one stays bounded
+#            encoder's own (one every 4 s while a device waits), the slow one stays bounded
 #   snd6, snd20, sndstill6  the Mac's sound on (the host's and the device's --audio) on 6 Mbit/s, on
 #            20 Mbit/s with 1.5 MB keyframes and two 0.5 s pauses, and with the window still: the
 #            sound skipped (aud.drop) stays near none

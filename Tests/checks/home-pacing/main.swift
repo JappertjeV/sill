@@ -1272,7 +1272,7 @@ do {
           "model, its second keyframe 4 s after its first, as before (the decoder's time is taken on it)")
 }
 do {
-    // Slow devices recover no later than with a keyframe every 4 s, alone, beside one that keeps up, and two together.
+    // Slow devices are never without a picture for longer than the close interval and a second, alone, beside one that keeps up, and two together.
     for (label, rates) in [("alone", [6.0]), ("beside a 300 Mbit/s one", [6.0, 300]), ("with another", [5.0, 7])] {
         let old = SimHost(rates.map { SimDevice(mbps: $0) }, kf: 250_000, delta: 31_000, gop: 4).run(130)
         let new = SimHost(rates.map { SimDevice(mbps: $0) }, kf: 250_000, delta: 31_000).run(130)
@@ -1284,7 +1284,7 @@ do {
         print("   model, a slow device \(label): \(String(format: "%.1f", o.fps(10, 130))) fps and at most \(sec(dark(o))) without a frame every 4 s, "
               + "\(String(format: "%.1f", n.fps(10, 130))) and \(sec(dark(n))) now")
         check(dark(n) <= max(dark(o), 4) + 1 && n.fps(10, 130) >= o.fps(10, 130) * 0.8 && n.evicted == nil,
-              "model, a slow device \(label): without a picture no longer than before, its frames as many")
+              "model, a slow device \(label): never without a picture for longer than 4 s and a second, its frames within a fifth of before")
         check(new.keyframesPerSecond(10, 130) <= old.keyframesPerSecond(10, 130) + 0.02, "model, a slow device \(label): no more keyframes than before")
     }
 }

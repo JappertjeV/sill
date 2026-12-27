@@ -41,6 +41,9 @@ audio_files_lib=(AudioPipeline AudioSourceRule SyntheticAudio TestTone)
 host_files+=(TextFocusPolicy)
 # When silence rests (AudioPipeline and StreamServer, 2026-12-23) is AudioQuiet's; a side before it lacks the file.
 host_files+=(AudioQuiet)
+# How often the encoder makes a keyframe nobody asked for is KeyframeInterval's (issue #4 of JappertjeV/sill, 2026-12-27);
+# main.swift's fake encoder follows it under KEYFRAME_INTERVAL, and a side before it makes one every 4 s.
+host_files+=(KeyframeInterval)
 
 # put DEST: stdin to DEST, only if it differs.
 put() {
@@ -107,6 +110,9 @@ side() {
     fi
     if grep -q 'var onClientLinkChanged' "$pkg/Sources/Harness/StreamServer.swift"; then
         defines="${defines:+$defines, }.define(\"LINK_JUDGE\")"
+    fi
+    if [ -f "$pkg/Sources/Harness/KeyframeInterval.swift" ]; then
+        defines="${defines:+$defines, }.define(\"KEYFRAME_INTERVAL\")"
     fi
     if [ "$sound" = 1 ]; then defines="${defines:+$defines, }.define(\"SILL_AUDIO\")"; fi
     if [ -n "$defines" ]; then settings=", swiftSettings: [$defines]"; fi

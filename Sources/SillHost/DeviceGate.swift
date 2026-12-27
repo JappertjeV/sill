@@ -45,6 +45,12 @@ package enum DeviceGate {
         version(hello) >= floor
     }
 
+    /// Whether this device asks for a keyframe when its picture is interrupted (kind 44, in every released build from 0.6;
+    /// 0.5 and 0.5.1, live on the App Store, wait for the stream's next one). A device that says no version is taken as one
+    /// that does not: it then gets keyframes as often as it always did (KeyframeInterval).
+    package static func asksForKeyframes(_ hello: Hello?) -> Bool { version(hello) >= asksFrom }
+    private static let asksFrom = SillVersion("0.6")!
+
     /// Whether the next refusal of a source is slowed, given how many times it was refused within
     /// the last `loopWindow`.
     package static func slows(refusedInWindow count: Int) -> Bool {

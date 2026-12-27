@@ -96,6 +96,8 @@ final class HEVCEncoder {
     /// The frame inside VideoToolbox, the one waiting behind it, whether the session is dead, and
     /// what the next frame to go in carries (its timestamp, a requested keyframe).
     private var mailbox: EncoderMailbox<Frame>
+    /// The frames counted towards a keyframe nobody asked for, while a device needs them close.
+    private var interval = KeyframeInterval()
     /// Forced keyframes VideoToolbox dropped and we asked for again (bounded, see `submit`).
     private var forcedRetries = 0
     /// Most recent captured frame. ScreenCaptureKit only delivers frames when the window repaints,
@@ -208,9 +210,10 @@ final class HEVCEncoder {
         set(kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_HEVC_Main_AutoLevel)
         set(kVTCompressionPropertyKey_AllowFrameReordering, kCFBooleanFalse)      // no B-frames
         // Keyframes are requested on demand (new client, dropped delta, source switch); this is
-        // only a safety interval. Longer intervals cut the periodic IDR hitch; 4 s is the value
-        // every working stream so far has used.
-        set(kVTCompressionPropertyKey_MaxKeyFrameInterval, (fps * 4) as CFNumber)
+        // only a safety interval, long because each keyframe is a hitch on every device. While a
+        // device needs them closer, `submit` makes them (KeyframeInterval).
+        set(kVTCompressionPropertyKey_MaxKeyFrameInterval,
+            KeyframeInterval.sessionFrames(fps: fps, stored: UserDefaults.standard.string(forKey: KeyframeInterval.key)) as CFNumber)
         // Not the stream's rate for a hardware session: the engine goes slow after three seconds' worth of frames at the
         // rate it is told (HEVCLevel). The level that rate makes it declare is put right in `handle`.
         set(kVTCompressionPropertyKey_ExpectedFrameRate,
@@ -342,6 +345,10 @@ final class HEVCEncoder {
     /// last one, for the keyframe the first device back asks for, and none is encoded. Set before the first frame.
     var rests: (() -> Bool)?
 
+    /// A connected device needs keyframes close together now (the server's `keyframesClose`, KeyframeInterval). Read on
+    /// `encodeQueue`, never under `lock`. Set before the first frame; a probe has none.
+    var needsClose: (() -> Bool)?
+
     /// Capture queue. Returns at once.
     func encode(_ pixelBuffer: CVPixelBuffer, pts: CMTime) {
         let resting = rests?() == true
@@ -400,6 +407,7 @@ final class HEVCEncoder {
     /// one inside at a time (`EncoderMailbox`).
     private func submit(_ frame: Frame, id: Int) {
         guard var session else { return }
+        let close = needsClose?() ?? false
         lock.lock()
         let now = CACurrentMediaTime()
         let handOver = mailbox.handOver(id, pts: frame.pts, now: now)
@@ -413,6 +421,8 @@ final class HEVCEncoder {
             self.session = next
             slowState?.swapped(at: now)
         }
+        // One nobody asked for, 4 s of frames into a device's need: what the session's own interval was until 2026-12-27.
+        let brought = handOver.map { interval.handed(fps: fps, close: close, keyframe: $0.keyframe || retired != nil) } ?? false
         lock.unlock()
         guard let handOver else { return }   // a frame queued just before the watchdog gave up
         if let retired {
@@ -421,7 +431,7 @@ final class HEVCEncoder {
             // session calls back on a thread of its own. Should that handler be descheduled for longer
             // than the new keyframe takes (22–30 ms at 3024×1964), the device would get the old
             // delta after the keyframe that flushed its references, and show nothing new until the
-            // next keyframe (up to 4 s). Completing the old session first waits for that handler to
+            // next keyframe. Completing the old session first waits for that handler to
             // return (it holds no frame: measured on this Mac's hardware, 0.07–0.13 ms after the
             // handler ends). Never under `lock`, which the handler takes. Were this ever to block
             // for good, this frame's clock, started at its hand-over, still fires the watchdog.
@@ -430,7 +440,7 @@ final class HEVCEncoder {
         }
         if handOver.ptsFixed { bump("enc.ptsFixed") }
         // A new session starts with a keyframe anyway; forcing it keeps the retry below for it.
-        let forced = handOver.keyframe || retired != nil
+        let forced = handOver.keyframe || retired != nil || brought
         let props: CFDictionary? = forced ? [kVTEncodeFrameOptionKey_ForceKeyFrame: true] as CFDictionary : nil
         let pts = handOver.pts
 
@@ -612,6 +622,7 @@ final class HEVCEncoder {
            let first = arr.first, let notSync = first[kCMSampleAttachmentKey_NotSync] as? Bool {
             isKey = !notSync
         }
+        if isKey { lock.lock(); interval.keyframeCame(); lock.unlock() }
         var ps: ParameterSets?
         if isKey, let desc = CMSampleBufferGetFormatDescription(sb) {
             ps = Self.parameterSets(from: desc)
