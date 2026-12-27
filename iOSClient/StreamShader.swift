@@ -3,10 +3,14 @@ import Foundation
 /// The Metal shader MetalStreamRenderer draws a picture with, compiled when it starts (no .metal file
 /// to build). One pass resamples along one axis with one of PictureSmoothing's filters, exactly as
 /// `PictureSmoothing.resample` does (a check holds it to that on the GPU): across into an
-/// intermediate texture, then down into the drawable. Pure text and the parameters' layout.
+/// intermediate texture, then down into the drawable. Where one pass draws the same (`PictureSmoothing.passes`),
+/// `only` does both directions at once, straight into the drawable. Pure text and the parameters' layout.
 enum StreamShader {
     static let vertex = "streamVertex"
     static let fragment = "streamPass"
+    /// Both directions in one pass: the nearest pixel, or bilinear where the picture does not shrink. `axis` and
+    /// `clampOut` are not read: neither rings.
+    static let only = "streamOnly"
 
     /// The fragment's parameters, laid out as the shader's `Params` (32 bytes on both sides).
     struct Params {
@@ -82,6 +86,20 @@ enum StreamShader {
             out = sum == 0.0 ? src.read(across ? uint2(near, other) : uint2(other, near)) : acc / sum;
         }
         return p.clampOut != 0 ? clamp(out, 0.0, 1.0) : out;
+    }
+
+    // Read, not sampled: the sampler blends in steps of 1/256 of a pixel, the two passes do not.
+    fragment float4 streamOnly(VOut in [[stage_in]], texture2d<float, access::read> src [[texture(0)]],
+                               constant Params& p [[buffer(0)]]) {
+        int2 last = int2(src.get_width(), src.get_height()) - 1;
+        float2 at = (in.position.xy - p.origin) / (p.size / float2(last + 1));
+        if (p.filter == 0) { return src.read(uint2(clamp(int2(at), int2(0), last))); }
+        float2 c = at - 0.5;
+        float2 f = fract(c);
+        int2 k = int2(floor(c));
+        uint2 a = uint2(clamp(k, int2(0), last)), b = uint2(clamp(k + 1, int2(0), last));
+        return mix(mix(src.read(a), src.read(uint2(b.x, a.y)), f.x),
+                   mix(src.read(uint2(a.x, b.y)), src.read(b), f.x), f.y);
     }
     """
 }
