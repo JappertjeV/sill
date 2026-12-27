@@ -207,5 +207,30 @@ check(S.plan(bounds: .zero, screenScale: 2, videoRect: fitted, zoomScale: 1, vis
 check(S.plan(bounds: pane, screenScale: 2, videoRect: fitted, zoomScale: 2, visible: CGRect(x: 0, y: 0, width: 200, height: 20)) == nil,
       "zoomed into the letterbox alone: no plan (black)")
 
+// One pass where it draws what the two would (`passes`), and where that pass lies.
+func planned(_ w: CGFloat, _ h: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> S.Plan {
+    S.Plan(layerFrame: CGRect(x: 0, y: 0, width: 1000, height: 1000), drawable: CGSize(width: 1000, height: 1000),
+           picture: CGRect(x: x, y: y, width: w, height: h), x0: 0, x1: 1000, y0: 0, y1: 1000)
+}
+func passes(_ f: S.Filter, _ p: S.Plan) -> S.Passes { S.passes(f, plan: p, sourceWidth: 800, sourceHeight: 500) }
+let every: [S.Filter] = [.nearest, .bilinear, .bicubic, .lanczos]
+func all(_ plans: [S.Plan], _ filters: [S.Filter], _ want: S.Passes) -> Bool {
+    plans.allSatisfy { p in filters.allSatisfy { f in passes(f, p) == want } }
+}
+check(all([planned(700, 400), planned(900, 600), planned(801.5, 499.2, x: -0.3)], [.nearest], .one(.nearest)), "None: one pass at every scale")
+check(all([planned(800, 500, x: 3, y: -40)], every, .one(.nearest)), "one for one on whole pixels: one pass, every level a copy")
+check(all([planned(800, 500, x: 0.5), planned(800, 500, y: 0.5)], [.bicubic, .lanczos], .two),
+      "the same size between pixels, in either direction, is not one for one")
+check(all([planned(900, 600), planned(900, 500), planned(800, 600), planned(800, 500, x: 0.5)], [.bilinear], .one(.bilinear)),
+      "Low: one pass where the picture shrinks in neither direction")
+check(all([planned(799, 499), planned(799, 600), planned(900, 499)], [.bilinear], .two),
+      "Low: both passes where it shrinks in either direction, so its filter widens")
+check(all([planned(799, 499), planned(900, 600), planned(800, 501), planned(801, 500)], [.bicubic, .lanczos], .two),
+      "Medium and High: both passes at any other size")
+if let p = S.plan(bounds: pane, screenScale: 2, videoRect: fitted, zoomScale: 2, visible: CGRect(x: 100, y: 0, width: 200, height: 150)) {
+    check(p.only().viewport == p.down().viewport && p.only().origin == p.picture.origin && p.only().size == p.picture.size && p.picture.minX < 0,
+          "the only pass: into the part that shows, sampled from the whole picture's rect")
+} else { check(false, "the only pass: a plan") }
+
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

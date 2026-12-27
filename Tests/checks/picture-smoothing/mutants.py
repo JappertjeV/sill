@@ -47,6 +47,17 @@ MUTANTS = [
     ("the columns past the drawable drawn", MODEL, "x1 = min(Int(drawable.width), Int(picture.maxX.rounded(.up)))", "x1 = Int(picture.maxX.rounded(.up))"),
     ("the rows above the drawable drawn", MODEL, "let y0 = max(0, Int(picture.minY.rounded(.down)))", "let y0 = Int(picture.minY.rounded(.down))"),
     ("the sample point not the pixel's centre", MODEL, "(Double(i) + 0.5 - Double(origin))", "(Double(i) - Double(origin))"),
+    ("Low in one pass where the picture gets narrower", MODEL, "if filter == .bilinear, p.width >= width, p.height >= height", "if filter == .bilinear, p.height >= height"),
+    ("Low in one pass where the picture gets lower", MODEL, "if filter == .bilinear, p.width >= width, p.height >= height", "if filter == .bilinear, p.width >= width"),
+    ("the same width taken for one for one", MODEL, "p.width == width && p.height == height && p.minX", "p.width == width && p.minX"),
+    ("the same height taken for one for one", MODEL, "p.width == width && p.height == height && p.minX", "p.height == height && p.minX"),
+    ("one for one between columns", MODEL, " && p.minX == p.minX.rounded()", ""),
+    ("one for one between rows", MODEL, " && p.minY == p.minY.rounded()", ""),
+    ("one for one in two passes", MODEL, "if filter == .nearest || oneForOne", "if filter == .nearest"),
+    ("the only pass from the part that shows", MODEL, "height: y1 - y0), picture.origin, picture.size)", "height: y1 - y0), CGPoint(x: x0, y: y0), picture.size)"),
+    ("the only pass's pixel centre off by half", SHADER, "float2 c = at - 0.5;", "float2 c = at;"),
+    ("the only pass's edges not clamped", SHADER, "b = uint2(clamp(k + 1, int2(0), last));", "b = uint2(k + 1);"),
+    ("the only pass's blend swapped", SHADER, "src.read(b), f.x), f.y);", "src.read(b), f.y), f.x);"),
 ]
 
 def build_and_run(model, shader, t):

@@ -4,9 +4,15 @@
 # included), the shader's filters and their weights; then the shader on this Mac's GPU.
 #   Tests/checks/picture-smoothing/run.sh             compile and run the check
 #   Tests/checks/picture-smoothing/run.sh --mutants   one-line mutants of PictureSmoothing.swift and StreamShader.swift; each must fail a check
+#   Tests/checks/picture-smoothing/run.sh --bench     what the drawing costs this Mac's GPU, one pass against two (no check)
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py" "$root"; exit; fi
+if [ "${1:-}" = "--bench" ]; then
+    mkdir -p "$out/bench-src" && cp "$here/bench.swift" "$out/bench-src/main.swift"
+    swiftc -O iOSClient/PictureSmoothing.swift iOSClient/StreamShader.swift "$out/bench-src/main.swift" -o "$out/bench" -framework Metal
+    "$out/bench"; exit
+fi
 rm -f "$out/check" "$out/gpu"
 swiftc -O iOSClient/PictureSmoothing.swift "$here/main.swift" -o "$out/check"
 "$out/check"

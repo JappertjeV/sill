@@ -140,5 +140,94 @@ if let plan = PictureSmoothing.plan(bounds: CGSize(width: 96, height: 60), scree
     }
 } else { check(false, "the zoomed plan the passes are drawn with") }
 
+// One pass against the two it stands in for, wherever PictureSmoothing.passes picks it, in the drawable's own 8 bits a
+// channel and through the renderer's .rgba16Float: every channel of every pixel, the black around the picture included.
+// A picture of noise in colour, so no pixel is like its neighbour. Where `passes` says two, one pass must not draw the
+// same: the case is there to show why.
+func state(_ fragment: String, _ format: MTLPixelFormat) -> MTLRenderPipelineState {
+    let d = MTLRenderPipelineDescriptor()
+    d.vertexFunction = library.makeFunction(name: StreamShader.vertex)
+    d.fragmentFunction = library.makeFunction(name: fragment)
+    d.colorAttachments[0].pixelFormat = format
+    return try! device.makeRenderPipelineState(descriptor: d)
+}
+let across16 = state(StreamShader.fragment, .rgba16Float), down8 = state(StreamShader.fragment, .bgra8Unorm)
+let only8 = state(StreamShader.only, .bgra8Unorm)
+
+func target(_ w: Int, _ h: Int, _ format: MTLPixelFormat) -> MTLTexture {
+    let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: w, height: h, mipmapped: false)
+    d.usage = [.shaderRead, .renderTarget]; d.storageMode = .shared
+    return device.makeTexture(descriptor: d)!
+}
+func run(_ pipeline: MTLRenderPipelineState, _ src: MTLTexture, into dst: MTLTexture, _ step: (viewport: CGRect, origin: CGPoint, size: CGSize),
+         mode: Int32, axis: Int32 = 0, clampOut: Int32 = 0) {
+    let pass = MTLRenderPassDescriptor()
+    pass.colorAttachments[0].texture = dst
+    pass.colorAttachments[0].loadAction = .clear
+    pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
+    pass.colorAttachments[0].storeAction = .store
+    let buffer = queue.makeCommandBuffer()!, encoder = buffer.makeRenderCommandEncoder(descriptor: pass)!
+    let v = step.viewport
+    encoder.setRenderPipelineState(pipeline)
+    encoder.setViewport(MTLViewport(originX: v.minX, originY: v.minY, width: v.width, height: v.height, znear: 0, zfar: 1))
+    var p = StreamShader.Params(origin: SIMD2(Float(step.origin.x), Float(step.origin.y)), size: SIMD2(Float(step.size.width), Float(step.size.height)),
+                                filter: mode, axis: axis, clampOut: clampOut)
+    encoder.setFragmentBytes(&p, length: MemoryLayout<StreamShader.Params>.stride, index: 0)
+    encoder.setFragmentTexture(src, index: 0)
+    encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+    encoder.endEncoding(); buffer.commit(); buffer.waitUntilCompleted()
+}
+func bytes(_ t: MTLTexture) -> [UInt8] {
+    var out = [UInt8](repeating: 0, count: t.width * t.height * 4)
+    t.getBytes(&out, bytesPerRow: t.width * 4, from: MTLRegionMake2D(0, 0, t.width, t.height), mipmapLevel: 0)
+    return out
+}
+/// The most two pictures differ in any channel, in steps of 255, and how many channels differ at all.
+func differ(_ a: [UInt8], _ b: [UInt8]) -> (worst: Int, share: Double) {
+    let d = zip(a, b).map { abs(Int($0) - Int($1)) }
+    return (d.max() ?? 255, Double(d.count { $0 > 0 }) / Double(max(1, d.count)))
+}
+
+let (nw, nh) = (302, 190)
+var seed: UInt32 = 7
+let noisy = target(nw, nh, .bgra8Unorm)
+noisy.replace(region: MTLRegionMake2D(0, 0, nw, nh), mipmapLevel: 0, withBytes: (0..<(nw * nh * 4)).map { i -> UInt8 in
+    seed = seed &* 1664525 &+ 1013904223
+    return i % 4 == 3 ? 255 : UInt8(truncatingIfNeeded: seed >> 24)
+}, bytesPerRow: nw * 4)
+
+func layout(_ pane: CGSize, _ video: CGRect, zoom: CGFloat = 1, visible: CGRect? = nil) -> PictureSmoothing.Plan {
+    PictureSmoothing.plan(bounds: pane, screenScale: 1, videoRect: video, zoomScale: zoom, visible: visible ?? CGRect(origin: .zero, size: pane))!
+}
+let wide = CGSize(width: 400, height: 300)
+let layouts: [(String, PictureSmoothing.Plan)] = [
+    ("one for one, letterboxed", layout(wide, CGRect(x: 49, y: 55, width: 302, height: 190))),
+    ("grown", layout(wide, CGRect(x: 0, y: 24, width: 400, height: 252))),
+    ("grown across alone", layout(wide, CGRect(x: 0, y: 55, width: 400, height: 190))),
+    ("shrunk", layout(wide, CGRect(x: 60, y: 62, width: 280, height: 176))),
+    ("shrunk down alone", layout(wide, CGRect(x: 0, y: 62, width: 400, height: 150))),
+    ("zoomed 2.37×", layout(wide, CGRect(x: 0, y: 24, width: 400, height: 252), zoom: 2.37, visible: CGRect(x: 91.3, y: 3.7, width: 168.8, height: 126.6))),
+]
+for (name, plan) in layouts {
+    for filter in [PictureSmoothing.Filter.nearest, .bilinear, .bicubic, .lanczos] {
+        let size = (Int(plan.drawable.width), Int(plan.drawable.height))
+        let mid = target(plan.x1 - plan.x0, nh, .rgba16Float), two = target(size.0, size.1, .bgra8Unorm), one = target(size.0, size.1, .bgra8Unorm)
+        run(across16, noisy, into: mid, plan.across(sourceRows: nh), mode: filter.shaderMode)
+        run(down8, mid, into: two, plan.down(), mode: filter.shaderMode, axis: 1, clampOut: 1)
+        switch PictureSmoothing.passes(filter, plan: plan, sourceWidth: nw, sourceHeight: nh) {
+        case .one(let f):
+            run(only8, noisy, into: one, plan.only(), mode: f.shaderMode)
+            let d = differ(bytes(one), bytes(two))
+            // A copy is exact; a blend may round the other way where the half floats between the passes did.
+            check(d.worst <= (f == .nearest ? 0 : 1), "\(filter), \(name): one pass as the two, \(d.worst)/255 at most, \(String(format: "%.2f", d.share * 100))% of the channels")
+        case .two where filter == .bilinear:
+            run(only8, noisy, into: one, plan.only(), mode: filter.shaderMode)
+            let d = differ(bytes(one), bytes(two))
+            check(d.worst > 8, "\(filter), \(name): two passes, which one would not draw (\(d.worst)/255 apart)")
+        case .two: break
+        }
+    }
+}
+
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)
