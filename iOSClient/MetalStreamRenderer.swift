@@ -61,6 +61,8 @@ final class MetalStreamRenderer {
     /// A frame of this stream did not decode, and that was said: once a stream, not every frame.
     private var decodeFailureSaid = false
     private var colorSpaceSet = false
+    /// Frames this decoder has and has not handed back.
+    private var underway = 0
     /// `onFirstDraw` is owed at the next frame drawn (not at black).
     private var firstDrawOwed = false
     // On `drawQueue` only:
@@ -161,6 +163,7 @@ final class MetalStreamRenderer {
         session = made
         self.format = format
         generation += 1
+        underway = 0
         broken = false
         decodeFailureSaid = false
         colorSpaceSet = false
@@ -176,6 +179,7 @@ final class MetalStreamRenderer {
     func blank() {
         lock.lock()
         generation += 1         // a frame still decoding is from before the lock: never shown
+        underway = 0
         last = nil
         pending = nil
         held = []
@@ -190,6 +194,7 @@ final class MetalStreamRenderer {
         session = nil
         format = nil
         generation += 1
+        underway = 0
         broken = false
         decodeFailureSaid = false
         last = nil
@@ -205,7 +210,9 @@ final class MetalStreamRenderer {
     /// made again here, at the next keyframe and no other frame: the one the Mac sends for the ask. What became of the
     /// frame, for the display view (PictureSmoothing.feed).
     /// `at`: when to draw it, half a refresh before the one it is for, on the media clock (nil, or past: as soon as it is decoded).
-    func decode(_ sample: CMSampleBuffer, isKeyframe: Bool, arrived: Double, at: Double? = nil) -> PictureSmoothing.Feed {
+    /// `draws` false: decoded for the system's layer alone (`newestDecoded`), never drawn: Sill may be in the background, where
+    /// iOS refuses the GPU.
+    func decode(_ sample: CMSampleBuffer, isKeyframe: Bool, arrived: Double, at: Double? = nil, draws: Bool = true) -> PictureSmoothing.Feed {
         lock.lock()
         var current = session
         let fmt = format
@@ -216,14 +223,14 @@ final class MetalStreamRenderer {
         if feed == .restart, let fmt {
             if let current { VTDecompressionSessionInvalidate(current) }
             current = Self.makeSession(fmt)
-            lock.lock(); session = current; generation += 1; broken = false; last = nil; lock.unlock()
+            lock.lock(); session = current; generation += 1; underway = 0; broken = false; last = nil; lock.unlock()
         }
-        lock.lock(); let gen = generation; lock.unlock()
+        lock.lock(); let gen = generation; if current != nil { underway += 1 }; lock.unlock()
         guard let current else { markBroken(nil, generation: gen); return .wait }
         let status = VTDecompressionSessionDecodeFrame(current, sampleBuffer: sample,
                                                        flags: [._EnableAsynchronousDecompression, ._1xRealTimePlayback],
                                                        infoFlagsOut: nil) { [weak self] status, _, image, _, _ in
-            self?.decoded(status: status, image: image, generation: gen, arrived: arrived, at: at)
+            self?.decoded(status: status, image: image, generation: gen, arrived: arrived, at: at, draws: draws)
         }
         // A new decoder gone at once: the picture is not back.
         if PictureSmoothing.sessionBroken(status) { markBroken(status, generation: gen); return .wait }
@@ -237,6 +244,9 @@ final class MetalStreamRenderer {
         lock.lock(); defer { lock.unlock() }
         return held.last?.image ?? pending?.image ?? last
     }
+
+    /// A newer one is being decoded. Any thread.
+    var isDecoding: Bool { lock.lock(); defer { lock.unlock() }; return underway > 0 }
 
     /// The decoder is gone (iOS invalidates a hardware decoder in the background; nil: none could be made): made again at
     /// the next keyframe, which is asked for once. Any thread.
@@ -269,7 +279,8 @@ final class MetalStreamRenderer {
     // MARK: Decoded, and drawn
 
     /// VideoToolbox's thread: a frame decoded (or not).
-    private func decoded(status: OSStatus, image: CVImageBuffer?, generation gen: Int, arrived: Double, at: Double?) {
+    private func decoded(status: OSStatus, image: CVImageBuffer?, generation gen: Int, arrived: Double, at: Double?, draws: Bool) {
+        lock.lock(); if gen == generation, underway > 0 { underway -= 1 }; lock.unlock()
         guard status == noErr, let image else {
             if PictureSmoothing.sessionBroken(status) { markBroken(status, generation: gen) }
             else if status != noErr { sayDecodeFailure(status) }
@@ -280,6 +291,7 @@ final class MetalStreamRenderer {
         #endif
         lock.lock()
         guard gen == generation else { lock.unlock(); return }
+        guard draws else { last = image; pending = nil; held = []; lock.unlock(); return }
         let now = CACurrentMediaTime()
         if let at, at > now + Self.soon {
             held.append((image, arrived, at))

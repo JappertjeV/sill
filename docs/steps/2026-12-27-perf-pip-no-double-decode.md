@@ -8,9 +8,10 @@ second decode as the price). Now the renderer alone decodes, and iOS's layer is 
 - `HEVCDisplayView.shareDecoded`: the renderer's newest picture onto the layer, uncompressed, ten times a second while frames come and
   once more after the last (`PictureSmoothing.Sharing`). The layer is covered: its picture only has to be current as Sill leaves.
 - Picture in Picture starts: the layer decodes for itself from the next keyframe, asked for at once. Until it comes the renderer goes
-  on decoding for the layer, thirty pictures a second (`bridges`), so the picture does not stand still for a round trip, or for seconds
+  on decoding for the layer, thirty pictures a second, and draws none (`bridges`), so the picture does not stand still for a round trip, or for seconds
   with a Mac that knows no ask (kind 44).
 - Offered in the middle of a stream (the switch turned on): a picture at once, and no keyframe asked for any more.
+- HDR turned on: the layer decodes from the first HDR keyframe, though the route is told by main a moment later.
 
 Decisions:
 - Not keyframes alone for the covered layer, the other way that was weighed: its picture would be as old as the last keyframe, up to 4 s,
@@ -19,12 +20,13 @@ Decisions:
 - Looked for on the network queue by a timer, not handed over by the decoder's thread: a locked Mac's `blank`, a pause and a new format
   run on that queue, so no picture from before them can follow them onto the layer.
 - The renderer's decoder may give any format (BGRA today): the layer takes what it gives.
+- A last frame slow to decode is waited for, two seconds at most (`Sharing.looked`).
 - An interrupted covered layer needs no keyframe now: it is flushed and given the renderer's picture again (`checkLayer`).
 
 Verified on this Mac (`Tests/checks/picture-feed`, new: the picture's own view and renderer built for Mac Catalyst, real decoders, 240
 frames fed as fast as a 120 fps stream; the machine was busy, so they took 2.4 to 2.7 s):
 
-| Picture Smoothing on, Picture in Picture offered | decoded by iOS's layer | decoded by Sill's renderer | decoded pictures shared |
+| Picture Smoothing on, Picture in Picture offered | given to iOS's layer to decode | given to Sill's renderer | decoded pictures shared |
 |---|---|---|---|
 | before | 240 | 240 | 0 |
 | after | 0 | 240 | 24 |
@@ -33,6 +35,15 @@ frames fed as fast as a 120 fps stream; the machine was busy, so they took 2.4 t
 
 The same with a decoder that gives 420f. Apart from the check, a layer in a small window on the Mac took decoded pictures (BGRA and 420f), a
 flush, the stream's frames from a keyframe and decoded pictures again, kept its last picture over each flush and never failed.
+
+Reviewed by a second model before the pull request (GPT-6.3 Astra), which found eight things, all mended: the session's clean-up ran on main
+beside the timer and could be followed by an old picture (now on the network queue); an HDR keyframe lost before its route; "the picture is
+back" said for a keyframe no decoder could take, which ended the asks (older than this branch); a renderer that no longer decodes still asking;
+a slow last frame missed; a clean-up that hit the next Picture in Picture's decoder; the bridge drawing with the GPU in the background; and
+counts and checks that claimed more than they showed. Each but the drawing has a check in `picture-feed` or `picture-smoothing`.
+
+Not counted: with Automatic and Even Motion `DecodeTimer` decodes the first 24 frames after some keyframes beside iOS's layer, as before.
+
 Not verified, and only a device can say: that iOS takes the picture into Picture in Picture as before when Sill leaves (AVKit with
 decoded pictures on the layer); whether iOS leaves the renderer its decoder until the keyframe, once Sill is in the background (if not,
 the picture stands still for that round trip); the pause, the lock and the return on a real screen; and what it saves in battery and heat.

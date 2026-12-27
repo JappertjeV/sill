@@ -4812,11 +4812,11 @@ final class StreamClient: ObservableObject {
         icons = [:]
         apps = []
         videoSize = .zero
-        displayView.clear()
-        // Never frozen for the next session (its end stopped Picture in Picture, paused or not): on the
-        // render queue, after a pause's freeze still queued there (#291).
+        // On the render queue, where its frames and the pictures shared with the system's layer come: none of this
+        // session's can follow the emptying. Never frozen for the next session (its end stopped Picture in Picture,
+        // paused or not), after a pause's freeze still queued there (#291).
         let view = displayView
-        queue.async { view.setFrozen(false) }
+        queue.async { view.clear(); view.setFrozen(false) }
         // Nor an interruption of its picture: the next session's starts afresh.
         keyframeRecovery = KeyframeRecovery()
         keyframeAskWork?.cancel()

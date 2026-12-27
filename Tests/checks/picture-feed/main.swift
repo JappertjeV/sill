@@ -19,8 +19,9 @@ let sets = ParameterSets(nalUnitHeaderLength: 4, sets: stored["s"] as! [Data])
 let queue = DispatchQueue(label: "q")
 let view = HEVCDisplayView(frame: CGRect(x: 0, y: 0, width: 640, height: 480))
 view.renderQueue = queue
-var asks = 0
+var asks = 0, backs = 0
 view.onNeedsKeyframe = { asks += 1 }
+view.onPictureBack = { backs += 1 }
 
 let r = MetalStreamRenderer(filter: .nearest)!
 /// What the layer was given last: a decoded picture's grey, -1 for a frame it decodes itself, nil once emptied (the probe).
@@ -71,7 +72,8 @@ play(0, 60); f = fed(); check(f.system == 0 && f.own == 60 && f.decoded >= 3, "b
 pump(0.2); check(shown().map { abs($0 - grey(59)) <= 2 } ?? false, "and the covered layer follows")
 // Paused right as it starts, before the keyframe.
 route(.stream, nil, from: pip); queue.sync { view.setFrozen(true) }; _ = fed(); play(60, 90); pump(0.1)
-check(fed() == .init(), "paused before its keyframe: the bridge ends"); queue.sync { view.setFrozen(false) }
+check(fed() == .init(), "paused before its keyframe: nothing more onto the layer"); queue.sync { view.setFrozen(false) }
+play(90, 100); check(fed() == .init(), "and played: the bridge is over, a keyframe alone goes on")
 // Locked while bridging.
 route(.decoded, r, from: .systemOnly); play(0, 30); route(.stream, nil, from: pip); play(30, 40)
 queue.sync { view.blank() }; _ = fed(); play(40, 70); pump(0.1); check(fed() == .init() && shown() == nil, "locked while bridging: nothing until a keyframe")
@@ -82,4 +84,40 @@ _ = fed(); play(60, 100); f = fed(); check(f.own == 40, "Picture in Picture left
 route(.nothing, r, from: pip); pump(0.1); check(shown() == nil, "no longer offered: the layer keeps nothing")
 asks = 0; _ = fed(); route(.decoded, r, from: only); check(asks == 0 && fed().decoded == 1, "offered: a picture at once, no keyframe asked")
 pump(0.1); check(shown().map { abs($0 - grey(99)) <= 2 } ?? false, "and it is the newest")
+
+// What the review of 2026-12-27 found.
+func isGrey(_ i: Int) -> Bool { shown().map { abs($0 - grey(i)) <= 2 } ?? false }
+func waited() -> Int { queue.sync { view.takeWaited() } }
+// The last frame takes longer to decode than the layer is looked after: a still window sends no other.
+slow = 0.25; play(120, 121); check(!isGrey(120), "a slow last frame is not there yet"); pump(0.7); slow = 0
+check(isGrey(120), "a last frame that takes 0.25 s to decode reaches the layer"); _ = fed(); pump(0.3); check(fed() == .init(), "and then nothing more is shared")
+// The covered layer interrupted: the renderer's picture again, no keyframe.
+asks = 0; stopped = true; check(queue.sync { view.checkLayer("in the check") }, "the covered layer interrupted: seen"); stopped = false; pump(0.2)
+check(asks == 0 && fed().decoded == 1 && isGrey(120), "given the renderer's picture again, no keyframe asked for")
+// Picture in Picture started, its keyframe taken, left, back with a keyframe, and started again, all within the first one's clean-up.
+route(.stream, nil, from: pip); play(120, 121); route(.decoded, r, from: .systemOnly); play(0, 2); route(.stream, nil, from: pip); _ = fed()
+play(2, 40); f = fed(); check(f.own == 38 && f.decoded >= 5, "started twice within a tenth of a second: the first clean-up leaves the second its decoder (\(f.line))")
+// Left before its keyframe.
+route(.decoded, r, from: .systemOnly); backs = 0; _ = waited(); _ = fed(); play(40, 50); check(fed().own == 0 && waited() == 10 && backs == 0, "left before its keyframe: the renderer waits for one")
+play(120, 130); check(fed().own == 10 && backs == 1, "and is back with it"); pump(0.2); check(isGrey(129), "as is the covered layer")
+// The Mac locks while the renderer's last picture still covers the layer's first.
+route(.stream, nil, from: pip); play(120, 121); check(r.newestDecoded != nil, "the renderer keeps its picture for a moment"); queue.sync { view.blank() }
+check(r.newestDecoded == nil && shown() == nil, "locked in that moment: gone too")
+// A decoder's last word after the system's layer took over asks for nothing.
+play(0, 2); pump(0.3); asks = 0; r.onNeedsKeyframe?(); queue.sync {}; check(asks == 0, "a renderer that no longer decodes asks for no keyframe")
+// No decoder can be made at the keyframe that ends the wait: not back until one can.
+route(.decoded, r, from: .systemOnly); queue.sync { r.clear(); r.setFormat(HEVCDisplayView.format(sets)!) }
+failing = true; queue.sync { r.setFormat(HEVCDisplayView.format(sets)!) }; asks = 0; backs = 0; _ = fed(); _ = waited()
+play(0, 5); check(backs == 0 && asks == 1 && fed().own == 0 && waited() == 5, "no decoder at the keyframe: not said to be back, and one keyframe asked for (\(backs), \(asks))")
+failing = false; play(5, 10); check(backs == 0 && fed().own == 0, "nor at another frame"); play(120, 130); check(backs == 1 && fed().own == 10, "back at the next keyframe")
+// The session ends with a picture owed to the layer.
+play(130, 140); queue.sync { view.clear() }; _ = fed(); pump(0.3); check(fed() == .init() && shown() == nil, "the session over: nothing follows onto the layer")
+// HDR turns on: its first keyframe comes before the route that main then tells.
+queue.sync { view.apply(sets) }; play(0, 20); pump(0.2); asks = 0; backs = 0; _ = fed()
+let hdr = stored["hf"] as! [Data]
+queue.sync { view.apply(ParameterSets(nalUnitHeaderLength: 4, sets: stored["hs"] as! [Data])); view.enqueue(hdr[0], isKeyframe: true); view.enqueue(hdr[1], isKeyframe: false) }
+f = fed(); check(f == .init(system: 2, own: 0, decoded: 0) && backs == 1, "HDR on: the layer decodes from its first keyframe (\(f.line))")
+route(.stream, nil, from: pip); queue.sync { view.enqueue(hdr[2], isKeyframe: false) }
+check(asks == 0 && fed().system == 1, "and goes on when the route comes, no keyframe asked for"); pump(0.4)
+check(r.layer.superlayer == nil, "the renderer's layer gone from over it")
 print("picture-feed: \(checks) checks, \(bad) failed"); exit(bad == 0 ? 0 : 1)

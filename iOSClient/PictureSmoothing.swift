@@ -234,9 +234,13 @@ extension PictureSmoothing {
             return now + every
         }
 
-        /// Looked: when to look again, nil when no frame came since the last look.
-        mutating func looked(now: Double, every: Double) -> Double? {
-            looking = lastFrame > now - every
+        /// The longest a frame is waited for: one still decoding then never comes.
+        static let longestDecode = 2.0
+
+        /// Looked: when to look again, nil when no frame came since the last look and none is `decoding` still (the last
+        /// one may take longer than `every`, on a warm device or the first of a new decoder).
+        mutating func looked(now: Double, every: Double, decoding: Bool) -> Double? {
+            looking = lastFrame > now - every || (decoding && lastFrame > now - Self.longestDecode)
             return looking ? now + every : nil
         }
 

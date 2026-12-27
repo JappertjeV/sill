@@ -159,15 +159,15 @@ for (a, b) in [(own, sys), (sys, sys), (own, both), (both, own), (sys, both), (b
 // When the system's layer gets a decoded picture (Sharing): ten a second at most, whatever the stream's rate, and always
 // the last one, since a still window sends no frame after it.
 do {
-    /// Frames at `fps` for `seconds`, then none; each decoded 12 ms after it came. What the layer was given, and when.
-    func run(fps: Double, seconds: Double, every: Double) -> (looks: Int, last: Int?, stalest: Double, ends: Bool) {
+    /// Frames at `fps` for `seconds`, then none; each decoded `decode` seconds after it came. What the layer was given, and when.
+    func run(fps: Double, seconds: Double, every: Double, decode: Double = 0.012) -> (looks: Int, last: Int?, stalest: Double, ends: Bool) {
         var s = S.Sharing(), due: Double?, looks = 0, last: Int?, stalest = 0.0
         let n = Int(fps * seconds)
         func look(_ at: Double) {
-            let i = min(n - 1, Int(((at - 0.012) * fps).rounded(.down)))
+            let i = min(n - 1, Int(((at - decode) * fps + 1e-6).rounded(.down)))
             if i >= 0 { last = i; stalest = max(stalest, min(at, Double(n - 1) / fps) - Double(i) / fps) }
             looks += 1
-            due = s.looked(now: at, every: every)
+            due = s.looked(now: at, every: every, decoding: at < Double(n - 1) / fps + decode)
         }
         for i in 0..<n {
             let t = Double(i) / fps
@@ -175,7 +175,7 @@ do {
             if let d = s.came(now: t, every: every) { due = d }
         }
         var more = 0
-        while let d = due, more < 10 { look(d); more += 1 }
+        while let d = due, more < 100 { look(d); more += 1 }
         return (looks, last, stalest, due == nil)
     }
     for fps in [24.0, 30, 60, 75, 120] {
@@ -188,6 +188,12 @@ do {
     check(one.looks == 1 && one.last == 0 && one.ends, "one frame of a still window: one look, one picture")
     let bridge = run(fps: 120, seconds: 1, every: S.Sharing.bridging)
     check(bridge.looks >= 28 && bridge.looks <= 32, "while it takes over, thirty a second (\(bridge.looks))")
+    for (decode, every) in [(0.15, S.Sharing.covered), (0.5, S.Sharing.covered), (0.05, S.Sharing.bridging)] {
+        let slow = run(fps: 1, seconds: 1, every: every, decode: decode)
+        check(slow.last == 0 && slow.ends, "one frame that takes \(decode) s to decode, looked for every \(every) s: it reaches the layer")
+    }
+    let never = run(fps: 1, seconds: 1, every: S.Sharing.covered, decode: 1e9)
+    check(never.last == nil && never.ends && never.looks <= 21, "one that never comes is not looked for for ever")
     var s = S.Sharing()
     check(s.came(now: 5, every: 0.1) == 5.1 && s.came(now: 5.01, every: 0.1) == nil, "one look out at a time")
     s.stop()

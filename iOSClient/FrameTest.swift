@@ -252,7 +252,7 @@ final class FrameTestRun: ObservableObject {
         let view = HEVCDisplayView(frame: stage.bounds)
         view.renderQueue = queue
         stage.addSubview(view)
-        defer { view.clear(); view.removeFromSuperview() }
+        defer { queue.sync { view.clear() }; view.removeFromSuperview() }
         if c.ask > 0 { view.clock.askRate = c.ask }
         view.clock.handFull = c.full
         view.clock.follow(view.window?.windowScene, stream: c.fps, counting: true, asks: c.asks)
