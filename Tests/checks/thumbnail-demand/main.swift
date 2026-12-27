@@ -25,10 +25,11 @@ check(!ThumbnailPolicy.inSight(strips: 1, underSettings: false, inBackground: tr
 // MARK: A minute of the catalog's passes (WindowCatalog.refreshThumbnails): 42 windows, the first the streamed one, which moves
 
 let windows = 42, poll = 2.0, interval = 6.0
-/// The captures of each pass from 0 s to 60 s, with the strip shown where `shown` says so.
-func captures(_ shown: (TimeInterval) -> Bool) -> [Int] {
+let polls = Array(stride(from: 0, to: 60, by: poll))
+/// The captures of each pass, with the strip shown where `shown` says so.
+func captures(at passes: [TimeInterval] = polls, _ shown: (TimeInterval) -> Bool) -> [Int] {
     var taken = [TimeInterval?](repeating: nil, count: windows)
-    return stride(from: 0, to: 60, by: poll).map { now in
+    return passes.map { now in
         guard ThumbnailPolicy.wanted(by: [DeviceTakes(thumbnails: shown(now))]) else { return 0 }
         var n = 0
         for w in 0..<windows where CatalogLook.takesThumbnail(age: taken[w].map { now - $0 }, changed: false, interval: interval,
@@ -43,8 +44,9 @@ check(always.reduce(0, +) == 41 * 10 + 30, "shown all minute: \(always.reduce(0,
 check(never.reduce(0, +) == 0, "hidden all minute: \(never.reduce(0, +)) captures")
 let long = captures { $0 < 10 || $0 >= 40 }
 check(long[5..<20].allSatisfy { $0 == 0 } && long[20] == windows, "hidden 30 s: none meanwhile, every window at the first pass back")
-let short = captures { !(8..<10).contains($0) }
-check(zip(short, always).allSatisfy { $0 <= $1 }, "hidden 2 s: no pass takes more than it would have")
+// Hidden at 6.5 s, back at 7.7 s, between two polls, with the pass that brings.
+let off = captures(at: polls[..<4] + [7.7] + polls[4...]) { !(6.5..<7.7).contains($0) }
+check(off[4] == 1 && off.reduce(0, +) == always.reduce(0, +) + 1, "hidden 1.2 s between two polls: the streamed window once more, no other")
 
 // MARK: What a device keeps
 
@@ -64,6 +66,38 @@ for w in UInt32(0)..<1000 {
     most = max(most, churn.count)
 }
 check(most == 10 && churn.count == 10 && churn.bytes == 50_000, "1,000 windows, ten open: at most \(most) kept, \(churn.bytes / 1000) kB at the end (5,000 kB unpruned)")
+
+// MARK: The wiring, read as text: what the pure rules above cannot see
+
+/// `path`'s text; the mutants give another folder.
+func text(_ path: String) -> String {
+    let root = ProcessInfo.processInfo.environment["SILL_CHECK_ROOT"] ?? "."
+    return (try? String(contentsOfFile: root + "/" + path, encoding: .utf8)) ?? ""
+}
+/// From `head` to the end of its function or property, holding `parts` in this order.
+func holds(_ path: String, _ head: String, _ parts: String...) -> Bool {
+    let t = text(path)
+    guard let r = t.range(of: head) else { return false }
+    let rest = t[r.lowerBound...], body = rest[..<(rest.range(of: "\n    }\n")?.upperBound ?? rest.endIndex)]
+    var from = body.startIndex
+    for p in parts {
+        guard let f = body.range(of: p, range: from..<body.endIndex) else { return false }
+        from = f.upperBound
+    }
+    return true
+}
+let catalog = "Sources/SillHost/WindowCatalog.swift", server = "Sources/SillHost/StreamServer.swift", client = "iOSClient/StreamClient.swift"
+check(holds(catalog, "    private func refreshThumbnails() async {", "guard thumbnailsShown else { return }", "sendThumbnail(id, last)", "for w in windows {",
+            "|| withholding || !thumbnailsShown { return }", "SCScreenshotManager.captureImage(", "if withholding { return }",
+            "guard listed.contains(where: { $0.id == w.windowID }) else { continue }", "sendThumbnail(w.windowID, jpeg)"),
+      "wiring: a pass out of sight takes none, one under way stops at the next window, and a closed window's is dropped")
+check(holds(catalog, "    var thumbnailsShown = true {", "if thumbnailsShown && !oldValue { lookNow() }")
+      && holds(catalog, "    private func lookNow() {", "passOwed = true", "sleeper?.cancel()"), "wiring: in sight again, a pass at once, asleep or not")
+check(text("Sources/SillHost/StreamCoordinator.swift").contains("server.onThumbnailsShownChanged = { [weak self] shown in Task { @MainActor in self?.catalog.thumbnailsShown = shown } }"),
+      "wiring: the catalog hears what the server found")
+check(holds(server, "    private func updateThumbnailsShown() {", "ThumbnailPolicy.wanted(by: clients.values.map(\\.takes))", "onThumbnailsShownChanged?(now)")
+      && text(server).components(separatedBy: "        updateThumbnailsShown()\n").count == 4, "wiring: …as a device joins, leaves, or says so")
+check(text(client).contains("self.thumbnailData.keep(only: live)"), "wiring: the device's list prunes the bytes")
 
 print("\(passes) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

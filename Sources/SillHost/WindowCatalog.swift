@@ -120,8 +120,7 @@ final class WindowCatalog {
     }
 
     /// Some connected device shows its window strip (kind 65, ThumbnailPolicy.wanted); while none does the pass takes no
-    /// thumbnail. Shown again: a pass at once, which takes those that are due by then. The stamps stay, so after a moment out of
-    /// sight nothing is taken sooner than it would have been, and after more than `staticThumbnailInterval` every one is.
+    /// thumbnail. Shown again: a pass at once, which takes those that are due by then (CatalogLook.takesThumbnail; the stamps stay).
     var thumbnailsShown = true {
         didSet { if thumbnailsShown && !oldValue { lookNow() } }
     }
@@ -862,7 +861,6 @@ final class WindowCatalog {
         let infoByID = WindowsByID.first(listed, id: \.id)
         thumbStamps = thumbStamps.filter { infoByID[$0.key] != nil }      // forget closed windows
         pictures = pictures.filter { infoByID[$0.key] != nil }
-        // Only after closed windows are forgotten, here as on the devices: one that comes back is sent anew.
         guard thumbnailsShown else { return }
         // In the Dock a window draws nothing: its last picture, to whoever has not had it; one never seen on a screen has none,
         // and a device shows its app's icon.
@@ -900,6 +898,8 @@ final class WindowCatalog {
                   let jpeg = Self.jpeg(image, quality: 0.6) else { continue }
             // Locked while it was taken: dropped (the unlock takes every thumbnail afresh).
             if withholding { return }
+            // Closed while it was taken: the devices were told, and would keep a picture of no window.
+            guard listed.contains(where: { $0.id == w.windowID }) else { continue }
             let last = pictures.updateValue(jpeg, forKey: w.windowID)
             guard CatalogLook.sendsThumbnail(jpeg, last: last, first: !thumbsSent.contains(w.windowID)) else { Stats.shared.bump("thumb.same"); continue }
             sendThumbnail(w.windowID, jpeg)

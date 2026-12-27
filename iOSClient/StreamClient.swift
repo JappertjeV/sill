@@ -531,6 +531,8 @@ final class StreamClient: ObservableObject {
     /// for this device (kind 65): not once none was in sight for `ThumbnailPolicy.settle`. Main thread.
     private var stripsInSight: Set<UUID> = []
     private var takesThumbnails = true
+    /// This window of Sill's is in the background, though another may keep the app in front (ContentView).
+    var sceneInBackground = false { didSet { if sceneInBackground != oldValue { thumbnailsInSight() } } }
     private var stripGone: DispatchWorkItem?
 
     func strip(_ id: UUID, inSight: Bool) {
@@ -540,7 +542,7 @@ final class StreamClient: ObservableObject {
 
     /// Looked at wherever ThumbnailPolicy.inSight can change, and at each list: a session may begin in full screen.
     private func thumbnailsInSight() {
-        if ThumbnailPolicy.inSight(strips: stripsInSight.count, underSettings: underSettings, inBackground: appInBackground) {
+        if ThumbnailPolicy.inSight(strips: stripsInSight.count, underSettings: underSettings, inBackground: sceneInBackground) {
             stripGone?.cancel(); stripGone = nil
             guard !takesThumbnails else { return }
             takesThumbnails = true
@@ -1649,7 +1651,6 @@ final class StreamClient: ObservableObject {
         }
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             self?.appInBackground = true
-            self?.thumbnailsInSight()
             self?.runningChanged()
             self?.beginBackgroundGrace()
         }
@@ -2071,7 +2072,6 @@ final class StreamClient: ObservableObject {
     private func cameForward() {
         let wasInBackground = !appInForeground
         appInBackground = false
-        thumbnailsInSight()
         runningChanged()
         // A session that ended with Picture in Picture in the background (#379): its reconnect starts now, as
         // for a loss seen now, as a session the Mac dropped while iOS had Sill suspended is seen on the return.
@@ -5916,7 +5916,9 @@ final class StreamClient: ObservableObject {
         case .thumbnail:
             guard let (windowID, jpeg) = ImageBlob.decodeThumbnail(data),
                   let image = UIImage(data: jpeg) else { return }
+            let from = connection
             DispatchQueue.main.async {
+                guard self.connection === from else { return }      // a replaced connection's: the new one brings every one
                 // The same picture again (a Mac before 0.7.1 sends each anew): nothing to draw.
                 guard self.thumbnailData.take(jpeg, for: windowID, shown: self.thumbnails[windowID] != nil) else { return }
                 self.showThumbnail(image, of: windowID)

@@ -16,9 +16,12 @@ struct ContentView: View {
                 LatencyTest.shared?.attach(client)      // -SillLatency
                 #endif
             }
-            // This window's sound: a scene in the background is not heard, though another keeps the app
+            // This window's sound and thumbnails: a scene in the background is not heard or seen, though another keeps the app
             // active (inactive is still on screen: Control Center over it, a headless simulator).
-            .onChange(of: scenePhase, initial: true) { _, phase in client.sound.setSceneForeground(phase != .background) }
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                client.sound.setSceneForeground(phase != .background)
+                client.sceneInBackground = phase == .background
+            }
     }
 
     @ViewBuilder private var root: some View {

@@ -7,15 +7,17 @@ and encoded each one to find that out: every window every 6 s, the streamed one 
 
 - **The device says it** (kind 65's `thumbnails`, `DeviceTakes.generation` 2; docs/COMPATIBILITY.md): false once no strip of its has been
   in sight for 1 s (`ThumbnailPolicy.settle`), left out again at once as one is. In sight: a `WindowStrip` on screen, not tucked away by
-  Hide Thumbnails While Typing, not behind the keyboard's stand-in or the phone's drawer (`stripOutOfSight`), not under Settings, Sill
-  not in the background (Picture in Picture too).
+  Hide Thumbnails While Typing, not behind the keyboard's stand-in or the phone's drawer (`stripOutOfSight`), not under Settings, its
+  window of Sill's not in the background (with Picture in Picture too, or another window of Sill's in front on an iPad).
 - **The Mac rests** (`WindowCatalog.thumbnailsShown`): while every connected device says so, a pass takes no thumbnail, and one under way
   stops at the next window. The window list goes on as before. As a device shows its strip a pass runs at once.
-- **What is due then** is judged by the stamps kept from before: after more than 6 s out of sight every window, after less only what
-  would have been due anyway. So a strip that comes and goes never costs more than one that stays.
+- **What that pass takes** is judged as at every pass, by the stamps kept from before (`CatalogLook.takesThumbnail`): a window whose last
+  thumbnail is 6 s old or more, the streamed one if it moved since (30 s if not), never one in the Dock or on no screen. A strip that
+  comes and goes costs at most one capture of the streamed window more each time.
 - **With two devices** and one strip in sight, thumbnails go to both, as before, so the other has the newest when it shows its own.
 - **Lock, off console, a device that joins**: untouched. Each still has its own gate, and `thumbStamps` is still emptied.
-- **The device's bytes** (`ThumbnailData`): a closed window's go with the Mac's next list. They stayed until the session ended.
+- **The device's bytes** (`ThumbnailData`): a closed window's go with the Mac's next list. They stayed until the session ended. A
+  capture that ends after its window closed is not sent.
 
 An older device says nothing and gets thumbnails all the time; an older Mac (generation 1) is told nothing of the strip.
 
