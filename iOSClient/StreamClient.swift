@@ -277,7 +277,7 @@ final class StreamClient: ObservableObject {
     }
     @Published var thumbnails: [UInt32: UIImage] = [:] // by window ID
     /// What each was made from, as it came, to know the same one again. Main thread.
-    private var thumbnailData: [UInt32: Data] = [:]
+    private var thumbnailData = ThumbnailData()
     @Published var icons: [String: UIImage] = [:]      // by bundle ID
     @Published var apps: [AppInfo] = []                // installed apps, for "All apps"
 
@@ -518,6 +518,7 @@ final class StreamClient: ObservableObject {
     /// is in use"). The windows' pictures wait here and are shown as Settings goes. Main thread.
     var underSettings = false {
         didSet {
+            if underSettings != oldValue { thumbnailsInSight() }
             guard !underSettings, !waitingThumbnails.isEmpty else { return }
             let live = Set(windows.map(\.id)), came = waitingThumbnails.filter { live.contains($0.key) }
             waitingThumbnails = [:]
@@ -525,6 +526,36 @@ final class StreamClient: ObservableObject {
         }
     }
     private var waitingThumbnails: [UInt32: UIImage] = [:]
+
+    /// The window strips a person can see, each by its view's own ID (WindowStrip), and whether the Mac is to take thumbnails
+    /// for this device (kind 65): not once none was in sight for `ThumbnailPolicy.settle`. Main thread.
+    private var stripsInSight: Set<UUID> = []
+    private var takesThumbnails = true
+    private var stripGone: DispatchWorkItem?
+
+    func strip(_ id: UUID, inSight: Bool) {
+        if inSight { stripsInSight.insert(id) } else { stripsInSight.remove(id) }
+        thumbnailsInSight()
+    }
+
+    /// Looked at wherever ThumbnailPolicy.inSight can change, and at each list: a session may begin in full screen.
+    private func thumbnailsInSight() {
+        if ThumbnailPolicy.inSight(strips: stripsInSight.count, underSettings: underSettings, inBackground: appInBackground) {
+            stripGone?.cancel(); stripGone = nil
+            guard !takesThumbnails else { return }
+            takesThumbnails = true
+            updateTakes()
+        } else if takesThumbnails, stripGone == nil {
+            let work = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.stripGone = nil
+                self.takesThumbnails = false
+                self.updateTakes()
+            }
+            stripGone = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + ThumbnailPolicy.settle, execute: work)
+        }
+    }
 
     /// A window's new picture. Main thread.
     func showThumbnail(_ image: UIImage, of window: UInt32) {
@@ -1618,6 +1649,7 @@ final class StreamClient: ObservableObject {
         }
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             self?.appInBackground = true
+            self?.thumbnailsInSight()
             self?.runningChanged()
             self?.beginBackgroundGrace()
         }
@@ -2039,6 +2071,7 @@ final class StreamClient: ObservableObject {
     private func cameForward() {
         let wasInBackground = !appInForeground
         appInBackground = false
+        thumbnailsInSight()
         runningChanged()
         // A session that ended with Picture in Picture in the background (#379): its reconnect starts now, as
         // for a loss seen now, as a session the Mac dropped while iOS had Sill suspended is seen on the return.
@@ -4800,7 +4833,7 @@ final class StreamClient: ObservableObject {
         queue.async { [weak self] in self?.lockListed = false; self?.offConsoleListed = false; self?.unlockWaitsForKeyframe = false }
         active = .none
         thumbnails = [:]
-        thumbnailData = [:]
+        thumbnailData = ThumbnailData()
         waitingThumbnails = [:]
         icons = [:]
         apps = []
@@ -5125,13 +5158,13 @@ final class StreamClient: ObservableObject {
         takesSaid = next
         send(.deviceTakes, payload: Wire.encode(next))
         #if DEBUG
-        print("takes: told the Mac: \(next.takesPicture ? "the picture" : "no picture"), \(next.takesSound ? "the sound" : "no sound")")
+        print("takes: told the Mac: \(next.takesPicture ? "the picture" : "no picture"), \(next.takesSound ? "the sound" : "no sound"), \(next.takesThumbnails ? "thumbnails" : "no thumbnails")")
         #endif
     }
 
     /// A recording has the Mac's sound from its first frame, muted or not: asked for from its count on.
     private var takesNow: DeviceTakes {
-        DeviceTakes.now(muted: soundMuted, recording: recording.phase != .idle, left: leftSill)
+        DeviceTakes.now(muted: soundMuted, recording: recording.phase != .idle, left: leftSill, thumbnails: takesThumbnails)
     }
 
     /// Share Camera's way out (StreamClient+Camera, DeviceCamera on its own queue): an offer or an epoch's format
@@ -5740,6 +5773,7 @@ final class StreamClient: ObservableObject {
                 if self.hostConnectionTest != list.connectionTest { self.hostConnectionTest = list.connectionTest }
                 self.updateStatsAsk()
                 self.hostTakes = list.deviceTakes
+                self.thumbnailsInSight()
                 self.updateTakes()
                 self.hostTextFocusChanged(list.textFocus)
                 if self.hostProtocol != list.protocol { self.hostProtocol = list.protocol }
@@ -5820,6 +5854,8 @@ final class StreamClient: ObservableObject {
                 if !self.underSettings || !self.thumbnails.keys.allSatisfy(live.contains) {
                     self.thumbnails = self.thumbnails.filter { live.contains($0.key) }
                 }
+                self.waitingThumbnails = self.waitingThumbnails.filter { live.contains($0.key) }
+                self.thumbnailData.keep(only: live)
                 // The first list after a move without a fence: if the Mac stopped the stream meanwhile,
                 // what this device was watching is picked again (`resumeSource`).
                 if let resume = self.resumeSource {
@@ -5882,8 +5918,7 @@ final class StreamClient: ObservableObject {
                   let image = UIImage(data: jpeg) else { return }
             DispatchQueue.main.async {
                 // The same picture again (a Mac before 0.7.1 sends each anew): nothing to draw.
-                guard self.thumbnails[windowID] == nil || self.thumbnailData[windowID] != jpeg else { return }
-                self.thumbnailData[windowID] = jpeg
+                guard self.thumbnailData.take(jpeg, for: windowID, shown: self.thumbnails[windowID] != nil) else { return }
                 self.showThumbnail(image, of: windowID)
             }
         case .appIcon:

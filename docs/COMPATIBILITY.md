@@ -331,8 +331,9 @@ device keeps working with Macs from the first public build on, or each says why
   one that does not, or an older one, listening, all of them get the silence as packets, as before. An older Mac skips the key.
 - What a device takes of the stream (kind 65, DeviceTakes.swift), once a public build carries it: device → host only to a host
   whose window list says `deviceTakes` 1 or more, whole each time: `{}` everything, as each connection starts, `sound` false no
-  kind 43, `picture` false no kind 1, each until a message leaves it out. A later field that stops something else goes only to a
-  host that says 2. An older device never sends it and gets everything; to an older Mac nothing is said and it sends everything.
+  kind 43, `picture` false no kind 1, each until a message leaves it out. To a host that says 2 also `thumbnails` false while the
+  device's window strip is out of sight: the Mac takes no thumbnails (kind 3) while every connected device says so, and one that
+  leaves the key out counts as showing it. A later field that stops something else goes only to a host that says 3. An older device never sends it and gets everything; to an older Mac nothing is said and it sends everything.
 - Names (docs/names-plan.md), once a public build carries them: the hello's and the stats' `name` are
   optional strings, a device's own name, sent only on a session pinned to a saved Mac's key ("" there
   for none; left out on every other session), which a host shows only for a key on its trust list,

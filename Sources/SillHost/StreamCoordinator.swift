@@ -1139,6 +1139,8 @@ package final class StreamCoordinator {
         }
         server.onAudioQuietChanged = { [audio] allowed in audio.setQuietAllowed(allowed) }
         server.onAudioHeardChanged = { [audio] heard in audio.setHeard(heard) }
+        // No device shows its window strip: the catalog takes no thumbnails until one does.
+        server.onThumbnailsShownChanged = { [weak self] shown in Task { @MainActor in self?.catalog.thumbnailsShown = shown } }
         server.onAudioListenersChanged = { [weak self] count in
             Task { @MainActor in
                 guard let self else { return }

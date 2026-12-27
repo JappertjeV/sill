@@ -9,20 +9,30 @@ import Foundation
 /// now on, whole each time. `{}` is everything, as each connection starts; `{"sound":false}` no sound (kind 43),
 /// `{"picture":false}` no picture (kind 1). Everything else of the session goes on, and each comes back with the message
 /// that no longer says it: the picture with a keyframe, the sound with the next packet.
+///
+/// `{"thumbnails":false}`, only to a host that says 2: nobody sees this device's window strip now. While no connected device
+/// shows one the Mac takes no thumbnails (kind 3); while another does, they still go to every device, so each has the newest.
+/// Left out, as by every device before it, the Mac takes them all the time, as it did.
 public struct DeviceTakes: Codable, Sendable, Equatable {
-    public static let generation = 1
+    /// What this host says in its window list.
+    public static let generation = 2
+    /// The generation from which a host reads kind 65 at all, and the one from which it reads `thumbnails`.
+    public static let firstGeneration = 1, thumbnailsGeneration = 2
     /// False, or left out.
     public var picture: Bool?
     public var sound: Bool?
+    public var thumbnails: Bool?
 
-    public init(picture: Bool = true, sound: Bool = true) {
+    public init(picture: Bool = true, sound: Bool = true, thumbnails: Bool = true) {
         self.picture = picture ? nil : false
         self.sound = sound ? nil : false
+        self.thumbnails = thumbnails ? nil : false
     }
 
     public static let everything = DeviceTakes()
     public var takesPicture: Bool { picture != false }
     public var takesSound: Bool { sound != false }
+    public var takesThumbnails: Bool { thumbnails != false }
 
     /// The most such a message may weigh: a host drops one larger whole.
     public static let maxPayload = 4096
@@ -30,20 +40,25 @@ public struct DeviceTakes: Codable, Sendable, Equatable {
     /// A kind 65's payload; nil for one that is none, which a host ignores.
     public static func read(_ payload: Data) -> DeviceTakes? {
         guard payload.count <= maxPayload, let takes = try? JSONDecoder().decode(DeviceTakes.self, from: payload) else { return nil }
-        return DeviceTakes(picture: takes.takesPicture, sound: takes.takesSound)
+        return DeviceTakes(picture: takes.takesPicture, sound: takes.takesSound, thumbnails: takes.takesThumbnails)
     }
 
     /// A host whose window list said `deviceTakes` (nil from every host before it) reads kind 65.
-    public static func hostSays(_ listed: Int?) -> Bool { (listed ?? 0) >= generation }
+    public static func hostSays(_ listed: Int?) -> Bool { (listed ?? 0) >= firstGeneration }
 
     /// What a device takes now. No sound while it is `muted`, unless it is `recording` the stream (its movie has the sound
     /// whatever Mute says). Nothing at all once its person has `left` Sill: nobody sees the picture or hears the sound.
-    public static func now(muted: Bool, recording: Bool, left: Bool) -> DeviceTakes {
-        DeviceTakes(picture: !left, sound: !left && (recording || !muted))
+    /// `thumbnails`: its window strip is in sight (ThumbnailPolicy.inSight).
+    public static func now(muted: Bool, recording: Bool, left: Bool, thumbnails: Bool = true) -> DeviceTakes {
+        DeviceTakes(picture: !left, sound: !left && (recording || !muted), thumbnails: !left && thumbnails)
     }
 
-    /// What a device says next: nothing (nil) to a host that does not read it, or when it said the same last.
+    /// What a device says next: nothing (nil) to a host that does not read it, or when it said the same last. A host of
+    /// generation 1 hears no `thumbnails`, so a change of that alone says nothing to it.
     public static func next(hostSays listed: Int?, said: DeviceTakes, now: DeviceTakes) -> DeviceTakes? {
-        hostSays(listed) && now != said ? now : nil
+        guard hostSays(listed) else { return nil }
+        var next = now
+        if (listed ?? 0) < thumbnailsGeneration { next.thumbnails = nil }
+        return next != said ? next : nil
     }
 }

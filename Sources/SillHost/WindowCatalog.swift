@@ -119,6 +119,13 @@ final class WindowCatalog {
         didSet { if thumbnailsWanted && clientCount > 0 { resendAllThumbnails() } }
     }
 
+    /// Some connected device shows its window strip (kind 65, ThumbnailPolicy.wanted); while none does the pass takes no
+    /// thumbnail. Shown again: a pass at once, which takes those that are due by then. The stamps stay, so after a moment out of
+    /// sight nothing is taken sooner than it would have been, and after more than `staticThumbnailInterval` every one is.
+    var thumbnailsShown = true {
+        didSet { if thumbnailsShown && !oldValue { lookNow() } }
+    }
+
     /// This Mac's screen is locked (the coordinator's reading; LockPolicy, docs/locked-mac-plan.md): no
     /// thumbnail is taken, and none that a capture under way brings back is sent, no new icon goes out
     /// and the installed apps are not sent when their scan ends (`allIcons` and `installedApps` keep
@@ -855,6 +862,8 @@ final class WindowCatalog {
         let infoByID = WindowsByID.first(listed, id: \.id)
         thumbStamps = thumbStamps.filter { infoByID[$0.key] != nil }      // forget closed windows
         pictures = pictures.filter { infoByID[$0.key] != nil }
+        // Only after closed windows are forgotten, here as on the devices: one that comes back is sent anew.
+        guard thumbnailsShown else { return }
         // In the Dock a window draws nothing: its last picture, to whoever has not had it; one never seen on a screen has none,
         // and a device shows its app's icon.
         for id in minimized.keys where thumbStamps[id] == nil {
@@ -863,7 +872,7 @@ final class WindowCatalog {
             sendThumbnail(id, last)
         }
         for w in windows {
-            if Task.isCancelled || withholding { return }   // locked meanwhile: no more captures
+            if Task.isCancelled || withholding || !thumbnailsShown { return }   // locked, or out of sight, meanwhile: no more captures
             guard let info = infoByID[w.windowID] else { continue }
             // On no screen: the one it had there last, once to whoever asks (a device that came since), never a new one of
             // a window that draws nothing now; one never seen on a screen is taken as it is, once.
@@ -886,6 +895,7 @@ final class WindowCatalog {
             config.height = max(2, Int(w.frame.height * sf))
             config.showsCursor = false
             let filter = SCContentFilter(desktopIndependentWindow: w)
+            Stats.shared.bump("thumb.taken")
             guard let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config),
                   let jpeg = Self.jpeg(image, quality: 0.6) else { continue }
             // Locked while it was taken: dropped (the unlock takes every thumbnail afresh).

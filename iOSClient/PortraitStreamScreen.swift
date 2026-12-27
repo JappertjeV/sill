@@ -276,6 +276,7 @@ struct PortraitStreamScreen: View {
                         .opacity(standIn == nil ? 1 : 0)
                         .allowsHitTesting(standIn == nil)
                         .accessibilityHidden(while: standIn != nil)
+                        .environment(\.stripOutOfSight, standIn != nil)
                         .frame(height: size.height - split.controls)
                         .transition(chromeTransition)
                 }
@@ -608,6 +609,7 @@ struct PortraitStreamScreen: View {
                             .opacity(drawerOpen ? 0 : 1)
                             .accessibilityHidden(drawerOpen)
                             .modifier(TuckedAway(tucked: lift.tucked))
+                            .environment(\.stripOutOfSight, lift.tucked || drawerOpen)
                             .transition(chromeTransition)
                     }
                     if keysShown {
