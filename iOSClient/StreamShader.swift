@@ -79,7 +79,7 @@ enum StreamShader {
     constant bool planar [[function_constant(0)]];
 
     // One source pixel in RGB. The colour plane has a pixel for every 2 x 2, lying on the top left of them: where
-    // VideoToolbox puts it when it makes BGRA of the same frame (2026-12-27), so the picture is the one it was. Clamped
+    // VideoToolbox puts it when it decodes to BGRA on a Mac, though it writes "Left" on the frames (2026-12-27), so the picture is the one it was. Clamped
     // here, before any filter, as BGRA was.
     static float4 texel(texture2d<float, access::read> src, texture2d<float> chroma, constant Colour& to, uint2 at) {
         if (!planar) { return src.read(at); }

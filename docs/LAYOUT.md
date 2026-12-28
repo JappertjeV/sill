@@ -2176,9 +2176,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/picture-fit`; pbxproj A7F1/F7F1),
   `PictureSmoothing` (Picture Smoothing, issue #106 on addhumal's #107: This iPad's five levels, Automatic the
   system's layer and the default; which layer is fed the frames, `route`, with Picture in Picture; where the renderer
-  draws, `plan`, with pinch zoom; what becomes of a frame once iOS took the renderer's decoder, `feed`, a new one starting
+  draws, `plan`, with pinch zoom, and in one pass or two, `passes`; what becomes of a frame once iOS took the renderer's decoder, `feed`, a new one starting
   at a keyframe alone; the filters' kernels and the reference resampler; pure, `Tests/checks/picture-smoothing`;
-  pbxproj AB21/FB21), `StreamShader` (the renderer's two-pass Metal shader as text, held to the reference on the GPU by
+  pbxproj AB21/FB21), `StreamShader` (the renderer's Metal shader as text, one pass or two, from the decoder's own 4:2:0, held to the reference on the GPU by
   the same check; AB22/FB22) and `MetalStreamRenderer` (every level but Automatic: VideoToolbox's decode off the network
   queue, the newest frame drawn on its own queue, two drawables, a `CAMetalLayer` over the system's; AB23/FB23),
   `HDRPicture` (HDR: the curve a stream's format says, an ordinary picture of an HDR frame for a tile, and what light a frame holds),
