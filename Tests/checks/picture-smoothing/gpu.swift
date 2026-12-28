@@ -5,7 +5,9 @@
 // Without a Metal device (some CI machines) it says so and passes.
 import Foundation
 import CoreGraphics
+import CoreVideo
 import Metal
+import VideoToolbox
 
 var failures = 0, checks = 0
 func check(_ ok: Bool, _ what: String) {
@@ -23,7 +25,7 @@ do { library = try device.makeLibrary(source: StreamShader.source, options: nil)
 }
 let descriptor = MTLRenderPipelineDescriptor()
 descriptor.vertexFunction = library.makeFunction(name: StreamShader.vertex)
-descriptor.fragmentFunction = library.makeFunction(name: StreamShader.fragment)
+descriptor.fragmentFunction = try! StreamShader.function(StreamShader.fragment, in: library)
 descriptor.colorAttachments[0].pixelFormat = .rgba32Float
 let pipeline = try! device.makeRenderPipelineState(descriptor: descriptor)
 
@@ -144,10 +146,10 @@ if let plan = PictureSmoothing.plan(bounds: CGSize(width: 96, height: 60), scree
 // channel and through the renderer's .rgba16Float: every channel of every pixel, the black around the picture included.
 // A picture of noise in colour, so no pixel is like its neighbour. Where `passes` says two, one pass must not draw the
 // same: the case is there to show why.
-func state(_ fragment: String, _ format: MTLPixelFormat) -> MTLRenderPipelineState {
+func state(_ fragment: String, _ format: MTLPixelFormat, planar: Bool = false) -> MTLRenderPipelineState {
     let d = MTLRenderPipelineDescriptor()
     d.vertexFunction = library.makeFunction(name: StreamShader.vertex)
-    d.fragmentFunction = library.makeFunction(name: fragment)
+    d.fragmentFunction = try! StreamShader.function(fragment, in: library, planar: planar)
     d.colorAttachments[0].pixelFormat = format
     return try! device.makeRenderPipelineState(descriptor: d)
 }
@@ -160,7 +162,8 @@ func target(_ w: Int, _ h: Int, _ format: MTLPixelFormat) -> MTLTexture {
     return device.makeTexture(descriptor: d)!
 }
 func run(_ pipeline: MTLRenderPipelineState, _ src: MTLTexture, into dst: MTLTexture, _ step: (viewport: CGRect, origin: CGPoint, size: CGSize),
-         mode: Int32, axis: Int32 = 0, clampOut: Int32 = 0) {
+         mode: Int32, axis: Int32 = 0, clampOut: Int32 = 0,
+         chroma: MTLTexture? = nil, colour: StreamShader.Colour? = nil) {
     let pass = MTLRenderPassDescriptor()
     pass.colorAttachments[0].texture = dst
     pass.colorAttachments[0].loadAction = .clear
@@ -174,6 +177,8 @@ func run(_ pipeline: MTLRenderPipelineState, _ src: MTLTexture, into dst: MTLTex
                                 filter: mode, axis: axis, clampOut: clampOut)
     encoder.setFragmentBytes(&p, length: MemoryLayout<StreamShader.Params>.stride, index: 0)
     encoder.setFragmentTexture(src, index: 0)
+    encoder.setFragmentTexture(chroma, index: 1)
+    if var colour { encoder.setFragmentBytes(&colour, length: MemoryLayout<StreamShader.Colour>.stride, index: 1) }
     encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     encoder.endEncoding(); buffer.commit(); buffer.waitUntilCompleted()
 }
@@ -228,6 +233,70 @@ for (name, plan) in layouts {
         }
     }
 }
+
+// The decoder's own two planes (4:2:0) read by the shader, against the BGRA VideoToolbox makes of the same buffer, which is
+// what the renderer drew until 2026-12-27: three matrices and both ranges, blocks of colour with edges in both directions.
+// Then every level where every layout puts it, from the planes and from that same picture in RGB.
+typealias Planes = (y: MTLTexture, c: MTLTexture, colour: StreamShader.Colour, bgra: [UInt8])
+func planes(_ w: Int, _ h: Int, matrix: CFString, full: Bool) -> Planes? {
+    func buffer(_ format: OSType) -> CVPixelBuffer? {
+        var b: CVPixelBuffer?
+        CVPixelBufferCreate(nil, w, h, format, [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &b)
+        return b
+    }
+    guard let from = buffer(full ? kCVPixelFormatType_420YpCbCr8BiPlanarFullRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange),
+          let to = buffer(kCVPixelFormatType_32BGRA) else { return nil }
+    CVBufferSetAttachment(from, kCVImageBufferYCbCrMatrixKey, matrix, .shouldPropagate)
+    let y = target(w, h, .r8Unorm), c = target(w / 2, h / 2, .rg8Unorm)
+    CVPixelBufferLockBaseAddress(from, [])
+    let yp = CVPixelBufferGetBaseAddressOfPlane(from, 0)!.assumingMemoryBound(to: UInt8.self), yr = CVPixelBufferGetBytesPerRowOfPlane(from, 0)
+    let cp = CVPixelBufferGetBaseAddressOfPlane(from, 1)!.assumingMemoryBound(to: UInt8.self), cr = CVPixelBufferGetBytesPerRowOfPlane(from, 1)
+    for j in 0..<h { for i in 0..<w { yp[j * yr + i] = UInt8(16 + (i * 7 + j * 13) % 220) } }
+    for j in 0..<(h / 2) { for i in 0..<(w / 2) {
+        cp[j * cr + 2 * i] = UInt8(40 + (i / 5 * 37 + j / 3 * 23) % 180); cp[j * cr + 2 * i + 1] = UInt8(40 + (i / 5 * 19 + j / 3 * 41) % 180)
+    } }
+    y.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: yp, bytesPerRow: yr)
+    c.replace(region: MTLRegionMake2D(0, 0, w / 2, h / 2), mipmapLevel: 0, withBytes: cp, bytesPerRow: cr)
+    CVPixelBufferUnlockBaseAddress(from, [])
+    var session: VTPixelTransferSession?
+    VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &session)
+    guard let session, VTPixelTransferSessionTransferImage(session, from: from, to: to) == noErr else { return nil }
+    CVPixelBufferLockBaseAddress(to, .readOnly); defer { CVPixelBufferUnlockBaseAddress(to, .readOnly) }
+    let bp = CVPixelBufferGetBaseAddress(to)!.assumingMemoryBound(to: UInt8.self), br = CVPixelBufferGetBytesPerRow(to)
+    return (y, c, StreamShader.Colour(of: from), (0..<h).flatMap { j in Array(UnsafeBufferPointer(start: bp + j * br, count: w * 4)) })
+}
+let planarOnly = state(StreamShader.only, .bgra8Unorm, planar: true), planarAcross = state(StreamShader.fragment, .rgba16Float, planar: true)
+let copy = (viewport: CGRect(x: 0, y: 0, width: nw, height: nh), origin: CGPoint.zero, size: CGSize(width: nw, height: nh))
+for (name, matrix) in [("BT.709", kCVImageBufferYCbCrMatrix_ITU_R_709_2), ("BT.601", kCVImageBufferYCbCrMatrix_ITU_R_601_4),
+                       ("BT.2020", kCVImageBufferYCbCrMatrix_ITU_R_2020)] {
+    for full in [true, false] {
+        guard let p = planes(nw, nh, matrix: matrix, full: full) else { check(false, "\(name): VideoToolbox makes BGRA of it"); continue }
+        let rgb = target(nw, nh, .bgra8Unorm)
+        run(planarOnly, p.y, into: rgb, copy, mode: 0, chroma: p.c, colour: p.colour)
+        let d = differ(bytes(rgb), p.bgra)
+        check(d.worst <= 2, "\(name), \(full ? "full" : "video") range: the planes in RGB as VideoToolbox makes them, \(d.worst)/255 at most")
+        guard name == "BT.709", full else { continue }
+        for (where_, plan) in layouts {
+            for filter in [PictureSmoothing.Filter.nearest, .bilinear, .bicubic, .lanczos] {
+                func drawn(_ src: MTLTexture, _ one: MTLRenderPipelineState, _ first: MTLRenderPipelineState, _ chroma: MTLTexture?) -> [UInt8] {
+                    let dst = target(Int(plan.drawable.width), Int(plan.drawable.height), .bgra8Unorm)
+                    if case .one(let f) = PictureSmoothing.passes(filter, plan: plan, sourceWidth: nw, sourceHeight: nh) {
+                        run(one, src, into: dst, plan.only(), mode: f.shaderMode, chroma: chroma, colour: p.colour)
+                    } else {
+                        let mid = target(plan.x1 - plan.x0, nh, .rgba16Float)
+                        run(first, src, into: mid, plan.across(sourceRows: nh), mode: filter.shaderMode, chroma: chroma, colour: p.colour)
+                        run(down8, mid, into: dst, plan.down(), mode: filter.shaderMode, axis: 1, clampOut: 1)
+                    }
+                    return bytes(dst)
+                }
+                let d = differ(drawn(p.y, planarOnly, planarAcross, p.c), drawn(rgb, only8, across16, nil))
+                check(d.worst <= 2, "\(filter), \(where_): from the planes as from RGB, \(d.worst)/255 at most")
+            }
+        }
+    }
+}
+check(StreamShader.Colour(matrix: nil, fullRange: true) == StreamShader.Colour(matrix: kCVImageBufferYCbCrMatrix_ITU_R_709_2 as String, fullRange: true),
+      "a frame that names no matrix: BT.709")
 
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

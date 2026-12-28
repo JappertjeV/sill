@@ -28,7 +28,7 @@ MUTANTS = [
     ("the shader's bicubic far lobe dropped", SHADER, "if (x < 2.0) { return -0.5 * x * x * x + 2.5 * x * x - 4.0 * x + 2.0; }", ""),
     ("the shader's Lanczos-2", SHADER, "if (x >= 3.0) { return 0.0; }", "if (x >= 2.0) { return 0.0; }"),
     ("the shader's nearest rounds", SHADER, "int k = min(m - 1, int(along / scale));", "int k = min(m - 1, int(round(along / scale)));"),
-    ("the shader reads the wrong axis", SHADER, "acc += src.read(across ? uint2(kk, other) : uint2(other, kk)) * w;", "acc += src.read(uint2(kk, other)) * w;"),
+    ("the shader reads the wrong axis", SHADER, "acc += texel(src, chroma, to, across ? uint2(kk, other) : uint2(other, kk)) * w;", "acc += texel(src, chroma, to, uint2(kk, other)) * w;"),
     ("no clamp on the last pass", SHADER, "return p.clampOut != 0 ? clamp(out, 0.0, 1.0) : out;", "return out;"),
     ("a new decoder at any frame", MODEL, "        return isKeyframe ? .restart : .wait\n", "        return .restart\n"),
     ("no new decoder ever", MODEL, "        return isKeyframe ? .restart : .wait\n", "        return .wait\n"),
@@ -57,7 +57,12 @@ MUTANTS = [
     ("the only pass from the part that shows", MODEL, "height: y1 - y0), picture.origin, picture.size)", "height: y1 - y0), CGPoint(x: x0, y: y0), picture.size)"),
     ("the only pass's pixel centre off by half", SHADER, "float2 c = at - 0.5;", "float2 c = at;"),
     ("the only pass's edges not clamped", SHADER, "b = uint2(clamp(k + 1, int2(0), last));", "b = uint2(k + 1);"),
-    ("the only pass's blend swapped", SHADER, "src.read(b), f.x), f.y);", "src.read(b), f.y), f.x);"),
+    ("the only pass's blend swapped", SHADER, "texel(src, chroma, to, b), f.x), f.y);", "texel(src, chroma, to, b), f.y), f.x);"),
+    ("the colour plane lying in the middle of its four pixels", SHADER, "float2(at) * 0.5 + 0.5)", "float2(at) * 0.5 + 0.25)"),
+    ("the colour not clamped before the filter", SHADER, "float4(saturate(float3(dot(to.red, c), dot(to.green, c), dot(to.blue, c))), 1.0)", "float4(float3(dot(to.red, c), dot(to.green, c), dot(to.blue, c)), 1.0)"),
+    ("video range taken for full", SHADER, "== kCVPixelFormatType_420YpCbCr8BiPlanarFullRange", "!= 0"),
+    ("every frame BT.709", SHADER, "matrix: CVBufferCopyAttachment(image, kCVImageBufferYCbCrMatrixKey, nil) as? String", "matrix: nil"),
+    ("Cb and Cr swapped", SHADER, "red = row(0, 2 * (1 - kr))", "red = row(2 * (1 - kr), 0)"),
 ]
 
 def build_and_run(model, shader, t):
@@ -65,7 +70,7 @@ def build_and_run(model, shader, t):
     os.makedirs(os.path.join(t, "g"), exist_ok=True)
     gmain = os.path.join(t, "g", "main.swift"); open(gmain, "w").write(open(os.path.join(HERE, "gpu.swift")).read())
     subprocess.run(["swiftc", "-O", model, os.path.join(HERE, "main.swift"), "-o", check], capture_output=True)
-    subprocess.run(["swiftc", "-O", model, shader, gmain, "-o", gpu, "-framework", "Metal"], capture_output=True)
+    subprocess.run(["swiftc", "-O", model, shader, gmain, "-o", gpu, "-framework", "Metal", "-framework", "VideoToolbox"], capture_output=True)
     if not (os.path.exists(check) and os.path.exists(gpu)): return None, "did not compile"
     for exe in (check, gpu):
         r = subprocess.run([exe], capture_output=True, text=True, timeout=300)
