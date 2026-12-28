@@ -20,6 +20,7 @@ MUTANTS = [
     ("count line always plural", "DeviceGate.swift", "Refused \\(n) more connection\\(n == 1 ? \"\" : \"s\")", "Refused \\(n) more connections"),
     ("0.5.1 taken as one that asks for keyframes", "DeviceGate.swift", "SillVersion(\"0.6.1\")", "SillVersion(\"0.5\")"),
     ("0.6.0 taken as one that asks every time", "DeviceGate.swift", "SillVersion(\"0.6.1\")", "SillVersion(\"0.6\")"),
+    ("the first 0.6.1 builds taken as ones that ask", "DeviceGate.swift", "(hello?.offConsoleView ?? 0) >= LockedMac.viewGeneration", "true"),
     ("0.6.1 taken as one that does not", "DeviceGate.swift", "version(hello) >= asksFrom", "version(hello) > asksFrom"),
 ]
 caught = 0

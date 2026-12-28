@@ -8,11 +8,13 @@ The rule (`KeyframeInterval`, pure): the session's `MaxKeyFrameInterval` is `lon
 while any device that takes the picture
 - waits for a keyframe (a frame was dropped for it): what a lost request and a slow device beside a calm one lean on;
 - records: a movie is sought at its keyframes, and one that lost a frame goes on at the next;
-- asked for one in the last 40 s: a picture that fails again after each keyframe asks ever less often, every 32 s in the end,
-  and the host does not see it wait;
 - does not ask every time (no hello, or an app before 0.6.1: 0.5 and 0.5.1 were live on the App Store before kind 44, and
-  0.6.0 takes its picture off unasked while another user is on the Mac's screen);
-- has had none 3 s or more into the stream: Even Motion times the decoder after a keyframe, not at a stream's first ones.
+  0.6.0 and TestFlight's first 0.6.1 builds, whose hello has no `offConsoleView`, take their picture off unasked while another
+  user is on the Mac's screen);
+- has had none 3 s or more into the stream: Even Motion times the decoder after a keyframe, not at a stream's first ones;
+and for 40 s after any device asked for one: a picture that fails again after each keyframe asks ever less often, every 32 s in
+the end, and the host does not see it wait. For the Mac, not the connection: a device that moves to another path is a new client
+with its old wait. An ask that never arrives begins nothing (the connection is reliable: it is one that breaks).
 The 4 s count from the last keyframe or the need's beginning, whichever is later: a need begins with a dropped frame, and a
 keyframe at once would go onto the queue that had no room. Every request on demand is as it was, `calmSpacing` and
 `remoteKeyframeSpacingBesideHome` stay 4 s, and the wire is unchanged.

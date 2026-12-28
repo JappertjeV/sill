@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 import module
 
 F = "Sources/SillHost/KeyframeInterval.swift"
-NEED = "waits || records || !asks || askedAgo.map { $0 < KeyframeInterval.afterAsk } == true || !settled"
+NEED = "waits || records || !asks || !settled"
 
 MUTANTS = [
     ("KI1 close 8 s for 4", F, "package static let close = 4", "package static let close = 8"),
@@ -24,11 +24,12 @@ MUTANTS = [
     ("KI11 a frame late", F, "guard frames >= fps * Self.close", "guard frames > fps * Self.close"),
     ("KI12 the encoder's own keyframe does not start it again", F, "mutating func keyframeCame() { frames = 0 }", "mutating func keyframeCame() {}"),
     ("KI13 a keyframe made does not start it again", F, "        frames = 0\n        return true", "        return true"),
-    ("KI14 an ask not counted", F, NEED, NEED.replace("askedAgo.map { $0 < KeyframeInterval.afterAsk } == true || ", "")),
-    ("KI15 an ask counted for good", F, "$0 < KeyframeInterval.afterAsk", "$0 >= 0"),
+    ("KI14 an ask not counted", F, "askedAgo.map { $0 < afterAsk } == true || ", ""),
+    ("KI15 an ask counted for good", F, "$0 < afterAsk", "$0 >= 0"),
     ("KI16 an ask counted for less than the longest wait for the next", F, "afterAsk: TimeInterval = 40", "afterAsk: TimeInterval = 10"),
     ("KI17 any second keyframe settles a device", F, "if now - first >= Self.after { settled = true }", "settled = true"),
     ("KI18 the start counted from the last keyframe", F, "if now - first >= Self.after { settled = true }", "if now - first >= Self.after { settled = true }; firstAt = now"),
+    ("KI19 kept with nobody to see it", F, "guard !devices.isEmpty else { return false }", ""),
 ]
 
 if __name__ == "__main__":

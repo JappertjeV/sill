@@ -1123,7 +1123,7 @@ final class SimHost {
             }
         }
         if ask { if !oldRule { requests.recordRequest(now: t) }; asks.append(t); askPending = true }
-        needsClose = live.contains { KeyframeInterval.Device(waits: $0.needs, records: $0.records, settled: $0.start.settled).needsClose }
+        needsClose = KeyframeInterval.needsClose(live.map { .init(waits: $0.needs, records: $0.records, settled: $0.start.settled) }, askedAgo: nil)
     }
     func sweep(_ t: Double) {
         guard !oldRule else { return }

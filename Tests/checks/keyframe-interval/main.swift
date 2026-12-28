@@ -32,8 +32,12 @@ check(K.Device(waits: true, settled: true).needsClose, "one that waits for a key
 check(K.Device(records: true, settled: true).needsClose, "one that records the stream")
 check(K.Device(asks: false, settled: true).needsClose, "one that cannot ask for a keyframe (before kind 44)")
 check(K.Device(settled: false).needsClose, "one that has had no keyframe a few seconds into its stream")
-check(K.Device(askedAgo: 0, settled: true).needsClose && K.Device(askedAgo: 39.9, settled: true).needsClose
-      && !K.Device(askedAgo: 40, settled: true).needsClose, "one that asked for a keyframe, for 40 s")
+let calm = K.Device(settled: true)
+check(!K.needsClose([calm, calm], askedAgo: nil) && K.needsClose([calm, K.Device(records: true, settled: true)], askedAgo: nil),
+      "one device's need is enough, and no need is none")
+check(K.needsClose([calm], askedAgo: 0) && K.needsClose([calm], askedAgo: 39.9) && !K.needsClose([calm], askedAgo: 40),
+      "a device asked for a keyframe: for 40 s, whichever connection it came on (one that moves is a new client, already settled)")
+check(!K.needsClose([], askedAgo: 1), "with no device that takes the picture nothing is needed")
 check(K.afterAsk > KeyframeRecovery.longestSpacing + KeyframeRecovery.shortestWait,
       "that is longer than a device whose asks bring nothing ever waits between two")
 
@@ -43,7 +47,7 @@ check(!settled([]) && !settled([10]) && !settled([10, 10.4]) && !settled([10, 10
 check(settled([10, 13]) && settled([10, 11, 13.5]), "one 3 s after the first or later does")
 
 // The device's own recovery (iOSClient/KeyframeRecovery) against the rule, 60 fps for 3 minutes (the same review, finding 1). Its
-// picture fails again 0.1 s after each keyframe until `heals`; `answers`: whether its asks reach the encoder. The host does not see
+// picture fails again 0.1 s after each keyframe until `heals`; `answers`: whether its asks bring a keyframe (the host has read them either way). The host does not see
 // it wait. The longest time without a keyframe while it fails, and how many came in the last minute.
 func recovers(answers: Bool, heals: Double, rule: Bool = true) -> (gap: Double, late: Int) {
     var k = K(), r = KeyframeRecovery(), askedAt: Double?, forced = false, failAt: Double? = 30, keys: [Double] = [0]
@@ -54,7 +58,7 @@ func recovers(answers: Bool, heals: Double, rule: Bool = true) -> (gap: Double, 
             askedAt = t
             if answers { forced = true }
         }
-        let close = rule && K.Device(askedAgo: askedAt.map { t - $0 }, settled: true).needsClose
+        let close = rule && K.needsClose([calm], askedAgo: askedAt.map { t - $0 })
         let own = t - keys.last! >= Double(K.long)
         let made = k.handed(fps: 60, close: close, keyframe: forced || own)
         if made || forced || own {
@@ -67,7 +71,7 @@ func recovers(answers: Bool, heals: Double, rule: Bool = true) -> (gap: Double, 
     let failing = [30] + keys.filter { $0 > 30 && $0 <= heals }
     return (zip(failing, failing.dropFirst()).map { $1 - $0 }.max() ?? .infinity, keys.filter { $0 > 120 }.count)
 }
-for (label, answers) in [("fails again after each keyframe", true), ("fails again, its asks lost", false)] {
+for (label, answers) in [("fails again after each keyframe", true), ("fails again, its asks unanswered", false)] {
     let now = recovers(answers: answers, heals: 100), without = recovers(answers: answers, heals: 100, rule: false)
     check(now.gap <= 4.2, "a picture that \(label): a keyframe at most every 4 s still (\(now.gap) s; \(without.gap) s with the long interval alone)")
     check(without.gap > 10, "the long interval alone would leave it longer (\(without.gap) s)")

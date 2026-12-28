@@ -19,8 +19,10 @@ package struct KeyframeInterval {
     package static let close = 4
 
     /// After a device asked for a keyframe (kind 44) they stay close this long. One whose picture fails again after each
-    /// keyframe, or whose ask is lost, asks ever less often, every 32 s in the end (its KeyframeRecovery.longestSpacing, and 4 s
-    /// more for an answer): in between only the encoder's own keyframes bring its picture back, and the host does not see it wait.
+    /// keyframe, or whose ask brought none, asks ever less often, every 32 s in the end (its KeyframeRecovery.longestSpacing, or
+    /// 4 s for an answer, more only where a round trip takes over 8 s): in between only the encoder's own keyframes bring its
+    /// picture back, and the host does not see it wait. Counted for the Mac, not for the connection it came on: a device that
+    /// moves to another path keeps its wait, and is a new client here.
     package static let afterAsk: TimeInterval = 40
 
     /// The defaults key for comparing on one Mac (`defaults write me.saffer.sill.mac Sill.keyframeSeconds 4`: as before
@@ -44,16 +46,21 @@ package struct KeyframeInterval {
         package var records: Bool
         /// It asks for a keyframe whenever its picture is interrupted (DeviceGate.asksForKeyframes).
         package var asks: Bool
-        /// Seconds since it last asked for one; nil: never.
-        package var askedAgo: TimeInterval?
         /// It had a keyframe a few seconds into this stream (`Start`).
         package var settled: Bool
 
-        package init(waits: Bool = false, records: Bool = false, asks: Bool = true, askedAgo: TimeInterval? = nil, settled: Bool) {
-            self.waits = waits; self.records = records; self.asks = asks; self.askedAgo = askedAgo; self.settled = settled
+        package init(waits: Bool = false, records: Bool = false, asks: Bool = true, settled: Bool) {
+            self.waits = waits; self.records = records; self.asks = asks; self.settled = settled
         }
 
-        package var needsClose: Bool { waits || records || !asks || askedAgo.map { $0 < KeyframeInterval.afterAsk } == true || !settled }
+        package var needsClose: Bool { waits || records || !asks || !settled }
+    }
+
+    /// Whether the encoder's keyframes stay close: `devices`, those that take the picture; `askedAgo`, seconds since any device
+    /// last asked for one, on whatever connection (nil: never).
+    package static func needsClose(_ devices: [Device], askedAgo: TimeInterval?) -> Bool {
+        guard !devices.isEmpty else { return false }
+        return askedAgo.map { $0 < afterAsk } == true || devices.contains { $0.needsClose }
     }
 
     /// One device's keyframes at the start of a stream. A device times its decoder over the frames after a keyframe, for Even

@@ -108,10 +108,9 @@ final class StreamServer {
         /// next one goes out whatever its queue holds, and no client's skipped frames count against
         /// its link meanwhile (LinkJudge: that wait is the connect or a restart, not the link).
         var awaitingFirstKeyframe = true
-        /// For the encoder's own keyframes (KeyframeInterval): whether it can ask for one (its hello's version), when it last
-        /// did (uptime), whether it says it records the stream (ClientStats.recording), and this stream's first ones.
+        /// For the encoder's own keyframes (KeyframeInterval): whether it asks for one whenever it needs it (its hello), whether
+        /// it says it records the stream (ClientStats.recording), and this stream's first ones.
         var asksForKeyframes = false
-        var askedForKeyframeAt: TimeInterval?
         var records = false
         var keyframeStart = KeyframeInterval.Start()
         /// Remote clients: a frame was dropped for it and a keyframe should be asked for, when
@@ -2413,7 +2412,7 @@ final class StreamServer {
                     self.lastInputAt = Date().timeIntervalSince1970
                     if self.tickTimer == nil { self.updateTicking() }
                 }
-                if header.kind == .keyframeRequest { client.askedForKeyframeAt = ProcessInfo.processInfo.systemUptime }
+                if header.kind == .keyframeRequest { self.keyframeAskedAt = ProcessInfo.processInfo.systemUptime }
                 if header.kind == .ping {
                     // Echo straight back from the network queue: the round trip should measure the
                     // network and nothing else.
@@ -2577,15 +2576,16 @@ final class StreamServer {
     /// Whether a device that takes the picture needs keyframes close together (KeyframeInterval). Looked at after each
     /// frame is paced, which is when a need begins or ends; read from the encoder's queue, written on `queue`.
     private var close = false
+    /// When a device last asked for a keyframe (uptime), on any connection. On `queue`.
+    private var keyframeAskedAt: TimeInterval?
     var keyframesClose: Bool { restLock.withLock { close } }
     private func updateKeyframesClose() {
         let uptime = ProcessInfo.processInfo.systemUptime
-        let now = clients.values.contains { client in
-            client.connection.state == .ready && !client.evicted && client.takes.takesPicture
-                && KeyframeInterval.Device(waits: client.needsKeyframe, records: client.records, asks: client.asksForKeyframes,
-                                           askedAgo: client.askedForKeyframeAt.map { uptime - $0 },
-                                           settled: client.keyframeStart.settled).needsClose
+        let devices = clients.values.filter { $0.connection.state == .ready && !$0.evicted && $0.takes.takesPicture }.map {
+            KeyframeInterval.Device(waits: $0.needsKeyframe, records: $0.records, asks: $0.asksForKeyframes,
+                                    settled: $0.keyframeStart.settled)
         }
+        let now = KeyframeInterval.needsClose(devices, askedAgo: keyframeAskedAt.map { uptime - $0 })
         restLock.withLock { close = now }
     }
     private func updatePictureRests() {

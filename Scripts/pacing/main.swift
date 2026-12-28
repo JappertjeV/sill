@@ -97,7 +97,7 @@ let pickAfter = Double(value("--pick-after", "0"))!
 let withAudio = args.contains("--audio")
 /// The hello a device is served with, as a door's gate reads one: 0.7.1 asks for keyframes, 0.5.1 does not
 /// (KeyframeInterval). With the sound device.py sends its own, and only the first counts.
-let deviceHello = withAudio ? nil : Hello(appVersion: value("--device-version", "0.7.1"))
+let deviceHello = withAudio ? nil : Hello(appVersion: value("--device-version", "0.7.1"), offConsoleView: LockedMac.viewGeneration)
 
 if !logPath.isEmpty { HostLog.shared.configure(keepLines: 0, fileURL: URL(fileURLWithPath: logPath)) }
 
