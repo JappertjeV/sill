@@ -5,6 +5,7 @@
 // Without a Metal device (some CI machines) it says so and passes.
 import Foundation
 import CoreGraphics
+import CoreMedia
 import CoreVideo
 import Metal
 import VideoToolbox
@@ -293,6 +294,74 @@ for (name, matrix) in [("BT.709", kCVImageBufferYCbCrMatrix_ITU_R_709_2), ("BT.6
                 check(d.worst <= 2, "\(filter), \(where_): from the planes as from RGB, \(d.worst)/255 at most")
             }
         }
+    }
+}
+
+// The same with a real stream (HEVC, encoded here in software, never the Mac's one hardware encoder), decoded as the renderer
+// asks and as it asked before: the range the decoder picks, the matrix it writes on the frames (none named: it says one
+// itself), the colour space, and the picture, which carries the decoder's own word for where the colour lies.
+func decoded(_ sample: CMSampleBuffer, _ formats: Any) -> CVPixelBuffer? {
+    var made: VTDecompressionSession?, image: CVPixelBuffer?
+    guard let format = CMSampleBufferGetFormatDescription(sample) else { return nil }
+    VTDecompressionSessionCreate(allocator: nil, formatDescription: format, decoderSpecification: nil,
+                                 imageBufferAttributes: [kCVPixelBufferPixelFormatTypeKey: formats, kCVPixelBufferMetalCompatibilityKey: true] as CFDictionary,
+                                 outputCallback: nil, decompressionSessionOut: &made)
+    guard let session = made else { return nil }
+    VTDecompressionSessionDecodeFrame(session, sampleBuffer: sample, flags: [], infoFlagsOut: nil) { _, _, i, _, _ in image = i }
+    VTDecompressionSessionWaitForAsynchronousFrames(session)
+    VTDecompressionSessionInvalidate(session)
+    return image
+}
+func encoded(_ image: CVPixelBuffer, matrix: CFString?) -> CMSampleBuffer? {
+    var made: VTCompressionSession?, out: CMSampleBuffer?
+    VTCompressionSessionCreate(allocator: nil, width: Int32(CVPixelBufferGetWidth(image)), height: Int32(CVPixelBufferGetHeight(image)),
+                               codecType: kCMVideoCodecType_HEVC, encoderSpecification: [kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder: false] as CFDictionary,
+                               imageBufferAttributes: nil, compressedDataAllocator: nil, outputCallback: nil, refcon: nil, compressionSessionOut: &made)
+    guard let session = made else { return nil }
+    VTSessionSetProperty(session, key: kVTCompressionPropertyKey_Quality, value: 1.0 as CFNumber)
+    if let matrix { VTSessionSetProperty(session, key: kVTCompressionPropertyKey_YCbCrMatrix, value: matrix) }
+    VTCompressionSessionEncodeFrame(session, imageBuffer: image, presentationTimeStamp: .zero, duration: .invalid, frameProperties: nil,
+                                    infoFlagsOut: nil) { _, _, sample in out = sample }
+    VTCompressionSessionCompleteFrames(session, untilPresentationTimeStamp: .invalid)
+    return out
+}
+func plane(_ image: CVPixelBuffer, _ i: Int, _ format: MTLPixelFormat) -> MTLTexture {
+    let flat = CVPixelBufferGetPlaneCount(image) == 0
+    let w = flat ? CVPixelBufferGetWidth(image) : CVPixelBufferGetWidthOfPlane(image, i), h = flat ? CVPixelBufferGetHeight(image) : CVPixelBufferGetHeightOfPlane(image, i)
+    let t = target(w, h, format)
+    CVPixelBufferLockBaseAddress(image, .readOnly); defer { CVPixelBufferUnlockBaseAddress(image, .readOnly) }
+    t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: (flat ? CVPixelBufferGetBaseAddress(image) : CVPixelBufferGetBaseAddressOfPlane(image, i))!,
+              bytesPerRow: flat ? CVPixelBufferGetBytesPerRow(image) : CVPixelBufferGetBytesPerRowOfPlane(image, i))
+    return t
+}
+let (hw, hh) = (640, 400)
+streams: for (name, matrix) in [("BT.709", kCVImageBufferYCbCrMatrix_ITU_R_709_2 as CFString?), ("BT.601", kCVImageBufferYCbCrMatrix_ITU_R_601_4), ("no matrix", nil)] {
+    for full in [true, false] {
+        let format = full ? kCVPixelFormatType_420YpCbCr8BiPlanarFullRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        let what = "a stream, \(name), \(full ? "full" : "video") range"
+        var made: CVPixelBuffer?
+        CVPixelBufferCreate(nil, hw, hh, format, [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &made)
+        guard let image = made else { check(false, what); continue }
+        if let matrix { CVBufferSetAttachment(image, kCVImageBufferYCbCrMatrixKey, matrix, .shouldPropagate) }
+        CVPixelBufferLockBaseAddress(image, [])
+        for p in 0..<2 {        // strong colours in blocks, their edges in both directions
+            let base = CVPixelBufferGetBaseAddressOfPlane(image, p)!.assumingMemoryBound(to: UInt8.self), row = CVPixelBufferGetBytesPerRowOfPlane(image, p)
+            for j in 0..<CVPixelBufferGetHeightOfPlane(image, p) { for i in 0..<hw {
+                base[j * row + i] = p == 0 ? UInt8(60 + (i / 40 * 31 + j / 40 * 47) % 130) : UInt8(50 + (i / 2 / 11 * (i % 2 == 0 ? 37 : 59) + j / 7 * 23) % 160)
+            } }
+        }
+        CVPixelBufferUnlockBaseAddress(image, [])
+        guard let sample = encoded(image, matrix: matrix) else { print("gpu: no software HEVC encoder here: the streams skipped"); break streams }
+        guard let before = decoded(sample, kCVPixelFormatType_32BGRA),
+              let now = decoded(sample, [kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange]) else { check(false, "\(what): it decodes"); continue }
+        func space(_ b: CVPixelBuffer) -> CGColorSpace? { CVBufferCopyAttachments(b, .shouldPropagate).flatMap { CVImageBufferCreateColorSpaceFromAttachments($0)?.takeRetainedValue() } }
+        check(CVPixelBufferGetPixelFormatType(now) == format && CVBufferHasAttachment(now, kCVImageBufferYCbCrMatrixKey) && space(now) == space(before),
+              "\(what): decoded in its own range, a matrix on it, the colour space of before")
+        let rgb = target(hw, hh, .bgra8Unorm)
+        run(planarOnly, plane(now, 0, .r8Unorm), into: rgb, (CGRect(x: 0, y: 0, width: hw, height: hh), .zero, CGSize(width: hw, height: hh)), mode: 0,
+            chroma: plane(now, 1, .rg8Unorm), colour: StreamShader.Colour(of: now))
+        let d = differ(bytes(rgb), bytes(plane(before, 0, .bgra8Unorm)))
+        check(d.worst <= 3, "\(what): in RGB as the decoder's own BGRA, \(d.worst)/255 at most")
     }
 }
 check(StreamShader.Colour(matrix: nil, fullRange: true) == StreamShader.Colour(matrix: kCVImageBufferYCbCrMatrix_ITU_R_709_2 as String, fullRange: true),

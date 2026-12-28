@@ -22,6 +22,16 @@ func texture(_ w: Int, _ h: Int, _ format: MTLPixelFormat) -> MTLTexture {
     d.usage = [.shaderRead, .renderTarget]; d.storageMode = .private
     return device.makeTexture(descriptor: d)!
 }
+/// Noise, in memory the GPU cannot compress: a plain colour, or a texture never written, would cost it less than a picture.
+func noise(_ w: Int, _ h: Int, _ format: MTLPixelFormat, _ size: Int) -> MTLTexture {
+    let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: w, height: h, mipmapped: false)
+    d.usage = .shaderRead; d.storageMode = .shared
+    let t = device.makeTexture(descriptor: d)!
+    var bytes = [UInt8](repeating: 0, count: w * h * size)
+    bytes.withUnsafeMutableBytes { arc4random_buf($0.baseAddress!, $0.count) }
+    t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: bytes, bytesPerRow: w * size)
+    return t
+}
 let across = state(StreamShader.fragment, .rgba16Float), down = state(StreamShader.fragment, .bgra8Unorm), only = state(StreamShader.only, .bgra8Unorm)
 let acrossPlanes = state(StreamShader.fragment, .rgba16Float, planar: true), onlyPlanes = state(StreamShader.only, .bgra8Unorm, planar: true)
 var colour = StreamShader.Colour(matrix: nil, fullRange: true)
@@ -47,6 +57,7 @@ func pass(_ buffer: MTLCommandBuffer, _ pipeline: MTLRenderPipelineState, _ src:
 func timed(_ draw: (MTLCommandBuffer) -> Void) -> Double {
     let buffer = queue.makeCommandBuffer()!
     draw(buffer); buffer.commit(); buffer.waitUntilCompleted()
+    precondition(buffer.status == .completed, "a frame did not draw: \(String(describing: buffer.error))")
     return (buffer.gpuEndTime - buffer.gpuStartTime) * 1000
 }
 func typical(_ t: [Double]) -> String { let s = t.sorted(); return String(format: "%.2f ms (p90 %.2f)", s[s.count / 2], s[s.count * 9 / 10]) }
@@ -57,14 +68,8 @@ for (name, filter, sw, sh) in [("None, shrunk", PictureSmoothing.Filter.nearest,
                                ("Low, grown", .bilinear, 1920, 1200), ("Low, shrunk", .bilinear, 3024, 1898), ("High, shrunk", .lanczos, 3024, 1898)] {
     let size = CGSize(width: w, height: h), whole = CGRect(origin: .zero, size: size)
     let plan = PictureSmoothing.plan(bounds: size, screenScale: 1, videoRect: whole, zoomScale: 1, visible: whole)!
-    let src = texture(sw, sh, .bgra8Unorm), mid = texture(w, sh, .rgba16Float), dst = texture(w, h, .bgra8Unorm)
-    _ = timed { pass($0, down, dst, into: src, (CGRect(x: 0, y: 0, width: sw, height: sh), .zero, CGSize(width: sw, height: sh)), .nearest, axis: 0, last: true) }
-    let y = texture(sw, sh, .r8Unorm), c = texture(sw / 2, sh / 2, .rg8Unorm)
-    for t in [y, c] {
-        let clear = MTLRenderPassDescriptor()
-        clear.colorAttachments[0].texture = t; clear.colorAttachments[0].loadAction = .clear; clear.colorAttachments[0].storeAction = .store
-        _ = timed { $0.makeRenderCommandEncoder(descriptor: clear)!.endEncoding() }
-    }
+    let src = noise(sw, sh, .bgra8Unorm, 4), mid = texture(w, sh, .rgba16Float), dst = texture(w, h, .bgra8Unorm)
+    let y = noise(sw, sh, .r8Unorm, 1), c = noise(sw / 2, sh / 2, .rg8Unorm, 2)
     func two(_ b: MTLCommandBuffer) {
         pass(b, across, src, into: mid, plan.across(sourceRows: sh), filter, axis: 0, last: false)
         pass(b, down, mid, into: dst, plan.down(), filter, axis: 1, last: true)
@@ -132,11 +137,13 @@ for (sw, sh) in [(w, h), (3024, 1898)] {
         for (i, frame) in frames.enumerated() {
             var after = 0.0
             let from = CFAbsoluteTimeGetCurrent(), spent = clock()
-            VTDecompressionSessionDecodeFrame(session, sampleBuffer: frame, flags: [._EnableAsynchronousDecompression, ._1xRealTimePlayback], infoFlagsOut: nil) { _, _, image, _, _ in
+            VTDecompressionSessionDecodeFrame(session, sampleBuffer: frame, flags: [._EnableAsynchronousDecompression, ._1xRealTimePlayback], infoFlagsOut: nil) { status, _, image, _, _ in
+                guard status == noErr, image != nil else { return }
                 after = CFAbsoluteTimeGetCurrent()
                 if let s = image.flatMap(CVPixelBufferGetIOSurface)?.takeUnretainedValue() { sizes[way] = IOSurfaceGetAllocSize(s) }
             }
             VTDecompressionSessionWaitForAsynchronousFrames(session)
+            precondition(after > 0, "a frame did not decode")
             if i >= 5 { times[way].append((after - from) * 1000); cpu[way].append(Double(clock() - spent) / Double(CLOCKS_PER_SEC) * 1000) }
         }
         VTDecompressionSessionInvalidate(session)
