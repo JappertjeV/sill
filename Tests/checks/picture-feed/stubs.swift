@@ -20,10 +20,13 @@ final class FrameClock {
 enum Moves { static func moved() {} }
 final class StreamClient { struct CursorShape { var image: UIImage; var size: CGSize; var hotspot: CGPoint } }
 
-/// run.sh's faults: no decoder can be made (`failing`), it refuses every frame at once (`rejecting`), each picture takes this much longer to decode (`slow`), and the
+/// run.sh's faults: no decoder can be made (`failing`), it refuses every frame at once (`rejecting`) or takes it and then finds it bad (`spoiling`), each picture takes this much longer to decode (`slow`), and the
 /// system's layer says that it takes nothing before a flush (`stopped`).
 var failing = false
 var rejecting = false
+var spoiling = false
+/// How often a renderer drew black (run.sh's probe): GPU work, which iOS refuses in the background.
+var blacks = 0
 var slow = 0.0
 var stopped = false
 /// What the system's layer was given last (run.sh's probe): a decoded picture's grey, -1 for a frame of the stream, nil once emptied.

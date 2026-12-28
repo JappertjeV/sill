@@ -562,7 +562,7 @@ final class HEVCDisplayView: UIView {
         if renderer !== ownRenderer {
             if let old = ownRenderer {
                 if let earlier = clearAfterSystem, earlier !== old { earlier.clear() }
-                if handover.keepOwn || renderer != nil { clearAfterSystem = old } else if old !== bridge { old.clear() }
+                if handover.keepOwn || renderer != nil { clearAfterSystem = old } else if old !== bridge { old.clear(black: false) }
             }
             if let renderer, renderer === clearAfterSystem { clearAfterSystem = nil }
             ownRenderer = renderer
@@ -627,7 +627,7 @@ final class HEVCDisplayView: UIView {
     private func stopSharing(keeping renderer: MetalStreamRenderer? = nil) {
         sharingLook?.cancel(); sharingLook = nil
         sharing.stop()
-        if let bridge, bridge !== renderer { bridge.clear() }
+        if let bridge, bridge !== renderer { bridge.clear(black: false) }
         bridge = nil
     }
 

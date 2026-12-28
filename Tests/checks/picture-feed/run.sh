@@ -31,9 +31,11 @@ build() {       # build FOLDER RENDERER
         -e 's/^        displayLayer\.status == \.failed ||/        stopped || &/' "$view" > "$1/HEVCDisplayView.swift"
     sed -e 's/fileprivate static func makeSession(.*{$/&\
         if failing { return nil }/' -e 's/private func decoded(status: OSStatus.*{$/&\
-        if slow > 0 { Thread.sleep(forTimeInterval: slow) }/' \
+        if slow > 0 { Thread.sleep(forTimeInterval: slow) }\
+        let status: OSStatus = spoiling ? -12909 : status/' -e 's/private func drawBlack() {$/&\
+        blacks += 1/' \
         -e 's/let status = VTDecompressionSessionDecodeFrame(current,/let status = rejecting ? -12909 : VTDecompressionSessionDecodeFrame(current,/' "$2" > "$1/Renderer.swift"
-    [ "$(grep -c 'if failing {\|if slow >\|rejecting ?' "$1/Renderer.swift") $(grep -c 'stopped ||' "$1/HEVCDisplayView.swift")" = "3 1" ] || { echo "FAIL a fault could not be put in"; exit 1; }
+    [ "$(grep -c 'if failing {\|if slow >\|rejecting ?\|spoiling ?\|blacks += 1' "$1/Renderer.swift") $(grep -c 'stopped ||' "$1/HEVCDisplayView.swift")" = "5 1" ] || { echo "FAIL a fault could not be put in"; exit 1; }
     swiftc "${catalyst[@]}" -I "$module" -L "$module" -lStreamProtocol "$1/HEVCDisplayView.swift" "$1/Renderer.swift" "$here/stubs.swift" "$here/main.swift" \
         iOSClient/{PictureSmoothing,StreamShader,FramePace,FrameCushion,HDRPicture,PictureFit,StreamZoom}.swift -o "$1/check"
 }

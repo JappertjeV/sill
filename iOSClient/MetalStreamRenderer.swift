@@ -187,8 +187,9 @@ final class MetalStreamRenderer {
         drawBlack()
     }
 
-    /// The session ended, or this renderer no longer gets the frames: no decoder, no frame, black.
-    func clear() {
+    /// The session ended, or this renderer no longer gets the frames: no decoder, no frame, black. `black` false: its layer is
+    /// off the screen already, and Sill perhaps in the background (Picture in Picture), where iOS refuses the GPU.
+    func clear(black: Bool = true) {
         lock.lock()
         let old = session
         session = nil
@@ -202,7 +203,7 @@ final class MetalStreamRenderer {
         held = []
         lock.unlock()
         if let old { VTDecompressionSessionInvalidate(old) }
-        drawBlack()
+        if black { drawBlack() }
     }
 
     /// One frame of the stream, which arrived at `arrived`, handed to the decoder; drawn when it is decoded (`decoded`). Never waits for
@@ -230,7 +231,7 @@ final class MetalStreamRenderer {
         let status = VTDecompressionSessionDecodeFrame(current, sampleBuffer: sample,
                                                        flags: [._EnableAsynchronousDecompression, ._1xRealTimePlayback],
                                                        infoFlagsOut: nil) { [weak self] status, _, image, _, _ in
-            self?.decoded(status: status, image: image, generation: gen, arrived: arrived, at: at, draws: draws)
+            self?.decoded(status: status, image: image, isKeyframe: isKeyframe, generation: gen, arrived: arrived, at: at, draws: draws)
         }
         // A new decoder gone at once: the picture is not back.
         // And a frame refused at once is never handed back (VideoToolbox's word); a refused keyframe leaves nothing for the
@@ -288,10 +289,11 @@ final class MetalStreamRenderer {
     // MARK: Decoded, and drawn
 
     /// VideoToolbox's thread: a frame decoded (or not).
-    private func decoded(status: OSStatus, image: CVImageBuffer?, generation gen: Int, arrived: Double, at: Double?, draws: Bool) {
+    private func decoded(status: OSStatus, image: CVImageBuffer?, isKeyframe: Bool, generation gen: Int, arrived: Double, at: Double?, draws: Bool) {
         guard status == noErr, let image else {
             handedBack(generation: gen)
-            if PictureSmoothing.sessionBroken(status) { markBroken(status, generation: gen) }
+            // A keyframe taken and then found bad: said to be back already, and a still window sends no other unasked.
+            if PictureSmoothing.sessionBroken(status) || (isKeyframe && status != noErr) { markBroken(status, generation: gen) }
             else if status != noErr { sayDecodeFailure(status) }
             return
         }

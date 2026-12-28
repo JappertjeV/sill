@@ -52,7 +52,7 @@ play(0, 60); queue.sync { view.blank() }; _ = fed(); play(60, 110); pump(0.2)
 f = fed(); check(f.decoded == 0 && f.own == 0, "blanked mid-stream: nothing onto either until a keyframe (\(f.line))")
 check(shown() == nil, "blanked: the layer holds no picture")
 // PiP starts mid-stream, the Mac's keyframe 0.5 s away.
-play(0, 60); asks = 0; _ = fed()
+play(0, 60); asks = 0; _ = fed(); queue.sync { blacks = 0 }
 route(.stream, nil, from: pip)
 check(asks == 1, "Picture in Picture starts: one keyframe asked for")
 check(r.layer.superlayer == nil, "the renderer's layer is off the system's at once, so its pictures are seen (Automatic chosen too)")
@@ -63,6 +63,7 @@ play(119, 180); f = fed(); print("from the keyframe on: " + f.line)
 check(f.system == 60 && f.own == 1, "from the keyframe on the layer decodes for itself, once")
 pump(0.1); check(shown().map { $0 == -1 } ?? false, "and the layer has the stream's own frame")
 check(view.sampleBufferLayer.sampleBufferRenderer.status != .failed, "the layer never failed")
+check(queue.sync { blacks } == 0, "the bridge ends with nothing drawn: Sill is in the background")
 // Paused and played.
 queue.sync { view.setFrozen(true) }; _ = fed(); play(180, 200); check(fed() == .init(), "paused: nothing onto the layer")
 check(shown().map { $0 == -1 } ?? false, "paused: the last picture stays")
@@ -72,7 +73,8 @@ asks = 0; route(.decoded, r, from: .systemOnly); check(asks == 1, "back in Sill:
 play(0, 60); f = fed(); check(f.system == 0 && f.own == 60 && f.decoded >= 3, "back in Sill: decoded once (\(f.line))")
 pump(0.2); check(shown().map { abs($0 - grey(59)) <= 2 } ?? false, "and the covered layer follows")
 // Paused right as it starts, before the keyframe.
-route(.stream, nil, from: pip); queue.sync { view.setFrozen(true) }; _ = fed(); play(60, 90); pump(0.1)
+queue.sync { blacks = 0 }; route(.stream, nil, from: pip); queue.sync { view.setFrozen(true) }; _ = fed(); play(60, 90); pump(0.1)
+check(queue.sync { blacks } == 0, "nor by a pause")
 check(fed() == .init(), "paused before its keyframe: nothing more onto the layer"); queue.sync { view.setFrozen(false) }
 play(90, 100); check(fed() == .init(), "and played: the bridge is over, a keyframe alone goes on")
 // Locked while bridging.
@@ -101,6 +103,10 @@ play(2, 40); f = fed(); check(f.own == 38 && f.decoded >= 5, "started twice with
 // Left before its keyframe.
 route(.decoded, r, from: .systemOnly); backs = 0; _ = waited(); _ = fed(); play(40, 50); check(fed().own == 0 && waited() == 10 && backs == 0, "left before its keyframe: the renderer waits for one")
 play(120, 130); check(fed().own == 10 && backs == 1, "and is back with it"); pump(0.2); check(isGrey(129), "as is the covered layer")
+// Started without having been offered, so the renderer is cleaned up a moment after the keyframe; back in Sill and started again before that.
+route(.nothing, r, from: pip); route(.stream, nil, from: only); play(120, 121); route(.decoded, r, from: .systemOnly); play(0, 2); route(.stream, nil, from: pip); _ = fed()
+play(2, 40); f = fed(); check(f.own == 38 && f.decoded >= 5, "a late clean-up leaves the renderer that decodes for Picture in Picture by now (\(f.line))")
+route(.decoded, r, from: .systemOnly); play(120, 130)
 // The Mac locks while the renderer's last picture still covers the layer's first.
 route(.nothing, r, from: pip); route(.stream, nil, from: only); play(120, 121); check(r.newestDecoded.image != nil, "the renderer keeps its picture for a moment"); queue.sync { view.blank() }
 check(r.newestDecoded.image == nil && shown() == nil, "locked in that moment: gone too")
@@ -120,6 +126,10 @@ queue.sync {}; queue.sync {}; check(asks == 0 && backs == 1, "back at a keyframe
 _ = fed(); asks = 0; backs = 0; rejecting = true; play(0, 1); rejecting = false; queue.sync {}
 check(asks == 1 && backs == 0 && fed().own == 0 && !r.newestDecoded.decoding, "a keyframe refused at once: another asked for, not said to be back, none counted as decoding")
 play(1, 3); check(fed().own == 0, "nothing builds on it"); play(120, 130); check(backs == 1 && fed().own == 10, "back at the next one")
+// A keyframe the decoder takes, and only then finds bad: said to be back, so the ask must be opened again after it.
+_ = fed(); asks = 0; backs = 0; spoiling = true; play(0, 1); pump(0.2); queue.sync {}; spoiling = false
+check(asks == 1 && r.isBroken && !r.newestDecoded.decoding, "a keyframe found bad while decoding: another asked for (\(asks))"); _ = fed()
+play(1, 3); check(fed().own == 0, "nothing builds on it either"); play(120, 130); check(backs == 1 && fed().own == 10, "back at the next one (\(backs))")
 // The session ends with a picture owed to the layer.
 play(130, 140); queue.sync { view.clear() }; _ = fed(); pump(0.3); check(fed() == .init() && shown() == nil, "the session over: nothing follows onto the layer")
 let hdr = stored["hf"] as! [Data]
