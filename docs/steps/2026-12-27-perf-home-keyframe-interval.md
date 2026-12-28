@@ -27,3 +27,33 @@ Beside a device that is always behind, the one that keeps up gets as many keyfra
 
 An earlier 30 s was taken back while the freeze of 2026-09-22 was looked for. That freeze was later put down to a wedged
 hardware encoder; the interval was not shown to be its cause, nor shown not to be.
+
+Measured (2026-12-28, the pacing harness: the real StreamServer, a stand-in encoder with 1.5 MB keyframes and 40 kB frames at
+60 fps, a shaped loopback of 4 ms; 117 s each, the load under 5). "Spikes": seconds whose worst frame age was over 40 ms.
+
+| run | keyframes | Mbit/s | worst frame age of a second, p95 | spikes |
+|---|---|---|---|---|
+| 300 Mbit/s, before (4 s) | 30 | 22.3 | 43 ms | 30 |
+| 15 s | 8 | 20.1 | 43 ms | 8 |
+| **30 s** | **4** | **19.7** | **6 ms** | **4** |
+| 60 s | 2 | 19.5 | 6 ms | 2 |
+| an hour | 1 | 19.4 | 6 ms | 1 |
+| 30 s, Sill 0.5.1 on the device | 30 | 22.3 | 43 ms | 30 |
+| 150 Mbit/s, before | 30 | 22.3 | 83 ms | 32 |
+| 150 Mbit/s, 30 s | 4 | 19.7 | 40 ms | 5 |
+| 300 beside a 15 Mbit/s device, before and after | 29, 29 | 22.2, 22.2 | 44, 44 ms | 30, 29 |
+
+30 s for that: seven of eight spikes gone, and the p95 back to that of a stream with none. 60 s would save one a minute more
+and double the wait of whatever still leans on them unseen. A spike that is left is as high as before (43 and 83 ms).
+
+The real host with the software encoder (75 s, a noise pattern, 12 to 15 fps, so 4 s of frames are 16 to 20 s): 5 keyframes before,
+2 now, 5 with a device that records. There a keyframe is no larger than a frame, so it says when they come, not what they cost.
+
+Reviewed by GPT-6.3 Astra (high). Changed for it: the 40 s after an ask, 0.6.0, the stream's start by time instead of by count, the
+labels and notes it found too wide. Not changed: a keyframe's return can come after a frame or two of the next count went in,
+which puts the next one that much later in 240, never sooner.
+
+Verified: `keyframe-interval`, `device-gate` and `home-pacing` with their mutants, Scripts/recording-check (all ten cases, a
+keyframe every 4 s in the movie).
+Not verified, for the real devices: the hardware encoder's own cadence at 30 s and its keyframes' size, the spikes on Wi-Fi, Even
+Motion's timing, and that no freeze comes back with the longer interval.

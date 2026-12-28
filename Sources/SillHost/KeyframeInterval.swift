@@ -12,7 +12,8 @@ import Foundation
 ///
 /// Counted in frames, as VideoToolbox counts: a still window makes none, as before.
 package struct KeyframeInterval {
-    /// Seconds of frames between two keyframes nobody asked for, while every device keeps up.
+    /// Seconds of frames between two keyframes nobody asked for, while every device keeps up. Measured against 15, 60 and an hour
+    /// (the step file): seven of eight spikes go, and 60 s would take one a minute more.
     package static let long = 30
     /// The same while a device needs them close: what every stream had before.
     package static let close = 4
