@@ -55,7 +55,14 @@ Reviewed by GPT-6.3 Astra (high). Changed for it: the 40 s after an ask, 0.6.0, 
 labels and notes it found too wide. Not changed: a keyframe's return can come after a frame or two of the next count went in,
 which puts the next one that much later in 240, never sooner.
 
-Verified: `keyframe-interval`, `device-gate` and `home-pacing` with their mutants, Scripts/recording-check (all ten cases, a
-keyframe every 4 s in the movie).
+Then checked again by the same reviewer, which found the move to another path and TestFlight's first 0.6.1 builds.
+
+Where it stands (2026-12-28; heavy work on sill was paused then). The last code commit, 7946fdc8, holds those two fixes and has
+not been built as a whole. On it: `keyframe-interval` with its mutants, 54 other pure checks, and `device-files` alone. On the
+commits before it: the release build, Scripts/recording-check (all ten cases, a keyframe every 4 s in the movie), the
+measurements above, `device-gate` and `home-pacing` with their mutants, and the other pure checks. `device-files` failed once
+beside three others at a time ("the panel's late answer"), and passed twice alone.
+Still to run on it: the release build, Scripts/encoder-check/run.sh encoder (1 of 114 failed before 8ed162f3, the count
+after a session's first keyframe; the fix has not been run), `device-gate` and `home-pacing` with their mutants, the stream.
 Not verified, for the real devices: the hardware encoder's own cadence at 30 s and its keyframes' size, the spikes on Wi-Fi, Even
 Motion's timing, and that no freeze comes back with the longer interval.
