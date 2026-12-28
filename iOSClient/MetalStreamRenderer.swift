@@ -6,7 +6,7 @@ import CoreVideo
 import VideoToolbox
 
 /// Picture Smoothing's renderer, for every level but Automatic (PictureSmoothing; addhumal's #107): the stream
-/// decoded here with VideoToolbox, to BGRA, and each frame drawn with Metal, scaled by the level's filter in one
+/// decoded here with VideoToolbox, to its own 4:2:0 (`makeSession`), and each frame drawn with Metal, scaled by the level's filter in one
 /// pass where that draws the same (`PictureSmoothing.passes`), else two (StreamShader: across into an intermediate
 /// texture, then down into the drawable), where `PictureSmoothing.plan` says (the picture's rect, and with the
 /// picture zoomed only the part that shows, at its zoomed size). Nil from `init` when this device has no Metal or the shader does not build: the system's layer
@@ -76,16 +76,16 @@ final class MetalStreamRenderer {
         }
         do {
             let library = try device.makeLibrary(source: StreamShader.source, options: nil)
-            func pipeline(_ format: MTLPixelFormat, _ fragment: String = StreamShader.fragment) throws -> MTLRenderPipelineState {
+            func pipeline(_ format: MTLPixelFormat, _ fragment: String = StreamShader.fragment, planar: Bool) throws -> MTLRenderPipelineState {
                 let d = MTLRenderPipelineDescriptor()
                 d.vertexFunction = library.makeFunction(name: StreamShader.vertex)
-                d.fragmentFunction = library.makeFunction(name: fragment)
+                d.fragmentFunction = try StreamShader.function(fragment, in: library, planar: planar)
                 d.colorAttachments[0].pixelFormat = format
                 return try device.makeRenderPipelineState(descriptor: d)
             }
-            toIntermediate = try pipeline(.rgba16Float)      // ringing kept between the passes
-            toDrawable = try pipeline(.bgra8Unorm)
-            straight = try pipeline(.bgra8Unorm, StreamShader.only)
+            toIntermediate = try pipeline(.rgba16Float, planar: true)      // ringing kept between the passes
+            toDrawable = try pipeline(.bgra8Unorm, planar: false)
+            straight = try pipeline(.bgra8Unorm, StreamShader.only, planar: true)
         } catch {
             print("smoothing: the shader did not build: \(error)")
             return nil
@@ -247,8 +247,11 @@ final class MetalStreamRenderer {
         onNeedsKeyframe?()
     }
 
+    /// Decodes to 8-bit 4:2:0 in the stream's own range, as the decoder makes it: 1.5 bytes a pixel, where BGRA was 4 and a
+    /// conversion of every frame. StreamShader makes RGB of it (`StreamShader.Colour`).
     fileprivate static func makeSession(_ format: CMVideoFormatDescription) -> VTDecompressionSession? {
-        let attributes: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA,
+        let attributes: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: [kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
+                                                                               kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange],
                                            kCVPixelBufferMetalCompatibilityKey: true]
         var made: VTDecompressionSession?
         let status = VTDecompressionSessionCreate(allocator: nil, formatDescription: format, decoderSpecification: nil,
@@ -369,9 +372,15 @@ final class MetalStreamRenderer {
     private func draw(_ image: CVPixelBuffer, filter: PictureSmoothing.Filter, plan: PictureSmoothing.Plan, arrived: Double?) -> Bool {
         if layer.drawableSize != plan.drawable { layer.drawableSize = plan.drawable }
         let width = CVPixelBufferGetWidth(image), height = CVPixelBufferGetHeight(image)
-        var cvTexture: CVMetalTexture?
-        guard CVMetalTextureCacheCreateTextureFromImage(nil, textures, image, nil, .bgra8Unorm, width, height, 0, &cvTexture) == kCVReturnSuccess,
-              let cvTexture, let source = CVMetalTextureGetTexture(cvTexture) else { return false }
+        func plane(_ i: Int, _ format: MTLPixelFormat) -> CVMetalTexture? {
+            var made: CVMetalTexture?
+            CVMetalTextureCacheCreateTextureFromImage(nil, textures, image, nil, format, CVPixelBufferGetWidthOfPlane(image, i),
+                                                      CVPixelBufferGetHeightOfPlane(image, i), i, &made)
+            return made
+        }
+        guard CVPixelBufferGetPlaneCount(image) == 2, let cvBrightness = plane(0, .r8Unorm), let cvChroma = plane(1, .rg8Unorm),
+              let brightness = CVMetalTextureGetTexture(cvBrightness), let chroma = CVMetalTextureGetTexture(cvChroma) else { return false }
+        var colour = StreamShader.Colour(of: image)
         let passes = PictureSmoothing.passes(filter, plan: plan, sourceWidth: width, sourceHeight: height)
         if passes != passesSaid {
             passesSaid = passes
@@ -406,13 +415,17 @@ final class MetalStreamRenderer {
                                         filter: filter.shaderMode, axis: axis, clampOut: last ? 1 : 0)
             encoder.setFragmentBytes(&p, length: MemoryLayout<StreamShader.Params>.stride, index: 0)
             encoder.setFragmentTexture(src, index: 0)
+            if src === brightness {
+                encoder.setFragmentTexture(chroma, index: 1)
+                encoder.setFragmentBytes(&colour, length: MemoryLayout<StreamShader.Colour>.stride, index: 1)
+            }
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
             encoder.endEncoding()
         }
         if case .one(let filter) = passes {
-            pass(into: drawable.texture, pipeline: straight, from: source, plan.only(), filter: filter, axis: 0, last: true)
+            pass(into: drawable.texture, pipeline: straight, from: brightness, plan.only(), filter: filter, axis: 0, last: true)
         } else if let intermediate {
-            pass(into: intermediate, pipeline: toIntermediate, from: source, across, filter: filter, axis: 0, last: false)
+            pass(into: intermediate, pipeline: toIntermediate, from: brightness, across, filter: filter, axis: 0, last: false)
             pass(into: drawable.texture, pipeline: toDrawable, from: intermediate, plan.down(), filter: filter, axis: 1, last: true)
         }
         // When the screen showed it, by its own word: arriving to the screen, whole (0: it never did). A simulator has no
@@ -427,7 +440,7 @@ final class MetalStreamRenderer {
         buffer.present(drawable)
         lock.lock(); let first = firstDrawOwed; firstDrawOwed = false; lock.unlock()
         buffer.addCompletedHandler { [weak self] _ in
-            _ = cvTexture     // the frame's texture lives until the GPU is done with it
+            _ = (cvBrightness, cvChroma)     // the frame's textures live until the GPU is done with it
             if first { DispatchQueue.main.async { self?.onFirstDraw?() } }
         }
         buffer.commit()
