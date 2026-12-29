@@ -278,24 +278,6 @@ struct LaptopEditorPages: Equatable {
     }
 }
 
-/// Where the dots of Trackpad Only's pad stand along one side: a whole number of steps in its middle, clear of the edges.
-enum TrackpadDotGrid {
-    static let step: Double = 18
-    static let margin: Double = 12
-
-    static func places(_ room: Double) -> [Double] {
-        guard room >= 2 * margin else { return [] }
-        let steps = ((room - 2 * margin) / step).rounded(.down)
-        let first = (room - steps * step) / 2
-        return (0...Int(steps)).map { first + Double($0) * step }
-    }
-
-    /// Whether the dot there stands: not under the hint's words or within 4 pt of them, and never a part of one.
-    static func stands(x: Double, y: Double, hole: CGRect) -> Bool {
-        hole.isNull || !hole.insetBy(dx: -5, dy: -5).contains(CGPoint(x: x, y: y))
-    }
-}
-
 /// The volume card along its slider: the speaker's middle, the room before and after the track, and how wide the knob is,
 /// which reaches half of that past both of the track's ends.
 enum VolumeTrack {
