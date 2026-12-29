@@ -36,6 +36,8 @@ host_files+=(LostInput)
 host_files+=(DevicePace)
 # A test host's made-up weak link (StreamServer.weakLink, 2026-12-28) is TestLink's.
 host_files+=(TestLink)
+# How long until the next key frame (HEVCEncoder, StreamServer) is KeyframeInterval's.
+host_files+=(KeyframeInterval)
 
 put() {   # put DEST: stdin to DEST, only if it differs
     local dest="$1" tmp
