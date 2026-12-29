@@ -615,6 +615,19 @@ do {
         if acts.contains(.take(automatic: false)) { fresh += 1 }
     }
     check("standing: 5,000 random sessions: the person's keyboard is never asked for with a new first responder", fresh == 0)
+    // Laptop Keyboard takes the place (`madeWay`): the person's keyboard goes by a swap, and UIKit gives no such one back.
+    var w = P(attached: false, standing: true)
+    _ = w.joined(); _ = w.became(automatic: true); _ = w.toggled()
+    check("made way: the person's keyboard goes, the standing hold stays", w.madeWay() == [.makeAutomatic] && w.hold == .automatic)
+    check("made way: nothing of the person's up, nothing to do", w.madeWay().isEmpty && w.hold == .automatic)
+    _ = w.toggled(); w.resigned()
+    check("made way while something of iOS's has the keyboard", w.madeWay().isEmpty && w.became(automatic: nil).isEmpty && w.hold == .automatic)
+    _ = w.toggled(); _ = w.takers([.drawer])
+    let under = w.madeWay()
+    w.resigned()
+    check("made way with something open: let go, and given back as no one's", under == [.letGo] && w.lastHeld == .automatic)
+    _ = w.takers([]); _ = w.became(automatic: true)
+    check("made way: asked for after it, the person's as ever", w.toggled() == [.makeOwn] && w.hold == .own)
     // Without the standing hold and without a keyboard: as before, nothing taken at the start, a detach lets go.
     var q = P(attached: false)
     check("not standing, no keyboard: nothing taken at the start", q.joined().isEmpty && !q.wantsAutomatic)
@@ -696,6 +709,81 @@ do {
             && note.contains("⌘Q still quits Sill.") && note.contains("US keyboard layout") && note.hasSuffix("so turn this off."))
 }
 
+// MARK: iPadOS's focus and the picture (#471)
+
+do {
+    typealias F = PictureFocus
+    check("PictureFocus.takes: while the picture holds the keyboard, and never otherwise", F.takes(holdsKeyboard: true) && !F.takes(holdsKeyboard: false))
+    check("PictureFocus.asks: only while it could have it and has not", F.asks(holdsKeyboard: true, hasIt: false) && !F.asks(holdsKeyboard: true, hasIt: true)
+          && !F.asks(holdsKeyboard: false, hasIt: false) && !F.asks(holdsKeyboard: false, hasIt: true))
+
+    /// iPadOS with Full Keyboard Access as the report describes it: one item of the window has the focus, Tab moves it on, and
+    /// a key goes to the item that has it, or with none to the first responder. `rule` false: 0.7.0, whose picture could not
+    /// have the focus. `fullAccess` false: no button of Sill's can.
+    struct Pad {
+        enum Item: CaseIterable, Equatable { case picture, apps, settings, search }
+        let rule: Bool
+        var fullAccess = true
+        var holds = false                      // the picture is first responder
+        var searchOpen = false
+        var focus: Item?
+        var macGot = 0, pressed: [Item] = [], typedInSearch = 0
+        func can(_ i: Item) -> Bool {
+            switch i {
+            case .picture: return rule && PictureFocus.takes(holdsKeyboard: holds)
+            case .apps, .settings: return fullAccess
+            case .search: return searchOpen
+            }
+        }
+        mutating func ask() { if rule, PictureFocus.asks(holdsKeyboard: holds, hasIt: focus == .picture), can(.picture) { focus = .picture } }
+        /// The stream shows with a keyboard attached: with Full Keyboard Access iPadOS gives the first item that can the focus.
+        mutating func streamShows() { focus = Item.allCases.first(where: can); holds = true; ask() }
+        mutating func openSearch() { holds = false; searchOpen = true; focus = .search }
+        mutating func closeSearch() { searchOpen = false; focus = fullAccess ? .apps : nil; holds = true; ask() }
+        mutating func touchPicture() { ask() }
+        mutating func tab() {
+            guard fullAccess else { macGot += 1; return }      // the first responder's, as every key
+            let all = Item.allCases.filter(can), at = focus.flatMap { all.firstIndex(of: $0) } ?? -1
+            focus = all.isEmpty ? nil : all[(at + 1) % all.count]
+        }
+        mutating func space() {
+            switch focus ?? (holds ? .picture : .search) {
+            case .picture: macGot += 1
+            case .search: typedInSearch += 1
+            case let button: pressed.append(button)
+            }
+        }
+    }
+    var old = Pad(rule: false)
+    old.streamShows()
+    for _ in 0..<5 { old.space() }
+    check("0.7.0 with Full Keyboard Access: Space presses Apps, and the Mac gets none (the report)", old.pressed == Array(repeating: .apps, count: 5) && old.macGot == 0)
+    var now = Pad(rule: true)
+    now.streamShows()
+    for _ in 0..<5 { now.space() }
+    check("now: five spaces on the Mac, and the drawer stays shut", now.macGot == 5 && now.pressed.isEmpty)
+    now.tab(); now.space()
+    check("Tab still goes on to the bar, and Space presses the button it is on", now.pressed == [.apps] && now.macGot == 5)
+    now.tab(); now.space()
+    check("and on to the next", now.pressed == [.apps, .settings] && now.macGot == 5)
+    now.tab(); now.space()
+    check("and round to the picture again", now.focus == .picture && now.macGot == 6)
+    now.tab(); now.touchPicture(); now.space()
+    check("a touch of the picture brings the keys back to it", now.macGot == 7 && now.pressed.count == 2)
+    now.openSearch(); now.space(); now.touchPicture(); now.space()
+    check("with the Apps drawer's search open Space types there, whatever is touched", now.typedInSearch == 2 && now.macGot == 7)
+    now.tab()
+    check("and Tab never lands on the picture then", now.focus != .picture)
+    for _ in 0..<6 { now.tab(); check("nor later: \(now.focus.map { "\($0)" } ?? "nothing")", now.focus != .picture) }
+    now.closeSearch(); now.space()
+    check("the picture has both back when the drawer closes", now.macGot == 8 && now.focus == .picture)
+    for rule in [false, true] {
+        var plain = Pad(rule: rule, fullAccess: false)
+        plain.streamShows(); plain.space(); plain.tab(); plain.space()
+        check("without Full Keyboard Access every key is the Mac's, Tab too, as in 0.7.0", plain.macGot == 3 && plain.pressed.isEmpty)
+    }
+}
+
 // MARK: - Keyboard When Apps Opens (AppsKeyboard; issue #447, Noah 2026-12-22: off by default)
 //
 // The Apps list opens ready to search, with the keyboard up, only with the switch on; or with a hardware keyboard, whose keys
@@ -719,6 +807,9 @@ do {
         }
     } } } }
     check("AppsKeyboard.opensReady, all 16 cases: never over the person's own keyboard nor without a search box" + (wrong.isEmpty ? "" : ": " + wrong.joined(separator: "; ")), wrong.isEmpty)
+    let own = A.opensReady(switchOn: true, up: false, attached: false, searches: true, ownKeyboard: true)
+    check("AppsKeyboard: not where Laptop Keyboard is the keyboard, though the switch is on", !own)
+    check("AppsKeyboard: a hardware keyboard's keys search there too", A.opensReady(switchOn: false, up: false, attached: true, searches: true, ownKeyboard: true))
     check("AppsKeyboard.Copy: its title", A.Copy.title == "Keyboard When Apps Opens")
     check("AppsKeyboard.Copy: its footnote", A.Copy.footnote == "Apps opens its list ready to search, with the keyboard up. Off, the keyboard waits until you tap the search box.")
 }
