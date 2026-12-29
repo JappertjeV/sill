@@ -59,6 +59,8 @@ public final class SyncDisk {
     private var came: [String: (sha256: String, at: Double)] = [:]
     /// TEST ONLY (the folder-sync check): what happens between `place`'s look at a file and its move.
     var beforeSwap: (() -> Void)?
+    /// TEST ONLY (the folder-sync check): what happens while `place` reads the version that came out.
+    var afterSwap: (() -> Void)?
     /// TEST ONLY (the folder-sync check): how the next name of an open folder is read, so a read can fail half way.
     var nextName: (UnsafeMutablePointer<DIR>) -> UnsafeMutablePointer<dirent>? = { readdir($0) }
     /// The folders the last whole listing saw, and those made since: `make` makes none past SyncPolicy.maxFolders.
@@ -289,10 +291,53 @@ public final class SyncDisk {
         }
         l.unknown = walk(nil, level: 0) == nil
         if depth == SyncPaths.maxDepth, !l.unknown {
-            cache = cache.filter { live.contains($0.key) }
+            // One that stopped at its limit saw its first items alone: what it did not come to is not gone. Forgotten, the files
+            // past the limit were read again at every listing once `readAhead` had read them (a device asks every 30 s then).
+            if !l.overflow { cache = cache.filter { live.contains($0.key) } }
             folders = l.folders
         }
         return l
+    }
+
+    /// What a read-ahead has read (`readAhead`): each file once, so one that keeps changing or never reads ends it all the same.
+    public struct Ahead: Sendable {
+        fileprivate var tried = Set<String>()
+        public init() {}
+    }
+
+    /// Hashes files the cache does not have yet, for about `seconds` and one file at least, and says whether none is left:
+    /// `list` then finds them read. Only where there is a cache (the Mac): tens of gigabytes put into the folder at once
+    /// would else be read in one go, and nothing else on the owner's queue would run meanwhile. What cannot be read is
+    /// passed over here; `list` says so.
+    public func readAhead(_ ahead: inout Ahead, depth: Int, seconds: Double) -> Bool {
+        guard useStat else { return true }
+        let end = ProcessInfo.processInfo.systemUptime + seconds
+        var read = 0, seen = 0
+        /// False: the time is up.
+        func walk(_ dir: String?, level: Int) -> Bool {
+            for name in ((try? FileManager.default.contentsOfDirectory(atPath: dir.map(path) ?? folder.path)) ?? []).sorted() where name.utf8.first != UInt8(ascii: ".") {
+                seen += 1
+                guard seen <= 2 * SyncPolicy.maxEntries else { return true }       // more than a listing takes: it reads none of it
+                let rel = SyncPaths.join(dir, name)
+                guard SyncPaths.valid(rel, depth: level + 1), let m = meta(path(rel)) else { continue }
+                if m.kind == .folder, SyncPaths.validFolder(rel, depth: depth) {
+                    guard walk(rel, level: level + 1) else { return false }
+                } else if m.kind == .file, m.size <= SyncPolicy.maxFileBytes, !ahead.tried.contains(rel), !cached(rel, m) {
+                    guard read == 0 || ProcessInfo.processInfo.systemUptime < end else { return false }
+                    ahead.tried.insert(rel)
+                    _ = self.read(rel, m)
+                    read += 1
+                }
+            }
+            return true
+        }
+        return walk(nil, level: 0)
+    }
+
+    /// Whether the cache has the hash of file `rel` as `m` sees it.
+    private func cached(_ rel: String, _ m: Meta) -> Bool {
+        guard let stamp = m.stamp, let c = cache[rel] else { return false }
+        return c.stamp == stamp + [Int64(bitPattern: m.ino), Int64(bitPattern: m.size)]
     }
 
     /// A cheap fingerprint of the folder (paths, inodes, sizes, change times; no file read) to SyncPaths.maxDepth: a side
@@ -442,9 +487,10 @@ public final class SyncDisk {
     ///
     /// The version it replaces goes out by `away`, under its own name, as a removed file does (2026-12-21: until then it
     /// was lost), unless it is a step of one edit on the other side (`keepsOld`; `sha256`, the new file's, is remembered for
-    /// that). The two change places in one move (RENAME_SWAP), so the folder never lacks the file, and what came out must be
-    /// the version the plan saw: one saved here in that moment goes back, and the round after sees it. A volume that cannot
-    /// swap replaces, as before.
+    /// that) and is deleted. Kept or not, the two change places in one move (RENAME_SWAP), so the folder never lacks the file,
+    /// and what came out must be the version the plan saw: one saved here in that moment goes back, and the round after sees
+    /// it. Saved here once more while that was read, the newest stays and the one before it goes out by `away`. A volume that
+    /// cannot swap replaces, as before.
     public func place(_ staged: URL, as name: String, base: String?, sha256: String? = nil, away: ((URL) throws -> Void)? = nil,
                       at time: Double = ProcessInfo.processInfo.systemUptime) -> Bool {
         guard SyncPaths.valid(name, depth: SyncPaths.maxDepth), !Self.isAlias(staged) else { return false }
@@ -457,12 +503,20 @@ public final class SyncDisk {
         func move(_ flags: Int32) -> Bool { renameatx_np(AT_FDCWD, staged.path, pfd, last, UInt32(flags)) == 0 }
         beforeSwap?()
         let done: Bool
-        if let base, let away, keepsOld(name, base, at: time) {
+        if let base {
+            let keep = keepsOld(name, base, at: time) ? away : nil
             if move(RENAME_SWAP) {
-                done = Self.sha256(of: staged) == base && Self.putAway(staged, named: last, by: away)
-                if !done { _ = move(RENAME_SWAP) }
+                afterSwap?()
+                done = Self.sha256(of: staged) == base && (keep.map { Self.putAway(staged, named: last, by: $0) } ?? (unlink(staged.path) == 0))
+                if !done {
+                    let back = move(RENAME_SWAP), left = Self.sha256(of: staged)
+                    if let sha256, let away, left != sha256 {       // not known to be the received file: a version saved here
+                        if back, left != nil { _ = move(RENAME_SWAP) }
+                        _ = Self.putAway(staged, named: last, by: away)
+                    }
+                }
             } else { done = errno == ENOTSUP && move(0) }
-        } else { done = move(base == nil ? RENAME_EXCL : 0) }
+        } else { done = move(RENAME_EXCL) }
         guard done else { return false }
         forget(name)
         came = came.filter { time - $0.value.at < Self.oneEdit }
