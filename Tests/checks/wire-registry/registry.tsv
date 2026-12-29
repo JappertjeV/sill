@@ -815,6 +815,7 @@ mackey	Sill.app	UpdateInstallPolicy.swift	0.6.2	main
 mackey	Sill.connectionTest	HostStatus.swift, StreamCoordinator.swift	main	main	
 mackey	Sill.encoderExpectedRate	HEVCLevel.swift	main	main	
 mackey	Sill.encoderSecondPlace	EncoderSecondPlace.swift	main	main	
+mackey	Sill.keyframeSeconds	KeyframeInterval.swift	claimed	#11 of JappertjeV/sill perf/home-keyframe-interval	
 mackey	Sill.settingsScreenCap	SettingsWindow.swift	0.6.0	main	
 mackey	Sill.zip	UpdateInstallPolicy.swift	0.6.2	main	
 mackey	Sill.zip.manifest	UpdateInstallPolicy.swift, UpdatePolicy.swift	0.6.2	main	
