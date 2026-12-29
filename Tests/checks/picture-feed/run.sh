@@ -1,7 +1,7 @@
 #!/bin/bash
 # Who decodes the stream (iOSClient/HEVCDisplayView.swift, MetalStreamRenderer.swift): the picture's own view, built for Mac
 # Catalyst, fed frames with Picture Smoothing on and Picture in Picture offered, started, paused, left, and a Mac that locks.
-#   Tests/checks/picture-feed/run.sh             compile and run the check, with the decoder's BGRA and with 420f
+#   Tests/checks/picture-feed/run.sh             compile and run the check, with the stream's own range and with 420f
 #   Tests/checks/picture-feed/run.sh --mutants   one-line mutants of HEVCDisplayView.swift and MetalStreamRenderer.swift; each must fail it
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
@@ -39,12 +39,12 @@ build() {       # build FOLDER RENDERER
     swiftc "${catalyst[@]}" -I "$module" -L "$module" -lStreamProtocol "$1/HEVCDisplayView.swift" "$1/Renderer.swift" "$here/stubs.swift" "$here/main.swift" \
         iOSClient/{PictureSmoothing,StreamShader,FramePace,FrameCushion,HDRPicture,PictureFit,StreamZoom}.swift -o "$1/check"
 }
-build "$out/bgra" "${PICTURE_FEED_RENDERER:-iOSClient/MetalStreamRenderer.swift}"
-"$out/bgra/check" "$here/frames.plist"
+build "$out/own" "${PICTURE_FEED_RENDERER:-iOSClient/MetalStreamRenderer.swift}"
+"$out/own/check" "$here/frames.plist"
 [ -n "${PICTURE_FEED_VIEW:-}" ] && exit 0
-# The same whatever format the renderer has its decoder give: 420f where it now asks for BGRA (nothing where it already does).
+# The same whatever format the renderer has its decoder give: 420f alone, where it takes the stream's own range, 420v or 420f.
 mkdir -p "$out/420f"
-sed 's/kCVPixelFormatType_32BGRA/kCVPixelFormatType_420YpCbCr8BiPlanarFullRange/' iOSClient/MetalStreamRenderer.swift > "$out/420f/MetalStreamRenderer.swift"
+sed 's/kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange/kCVPixelFormatType_420YpCbCr8BiPlanarFullRange/' iOSClient/MetalStreamRenderer.swift > "$out/420f/MetalStreamRenderer.swift"
 build "$out/420f" "$out/420f/MetalStreamRenderer.swift"
 echo "-- with a decoder that gives 420f"
 "$out/420f/check" "$here/frames.plist"

@@ -37,7 +37,10 @@ func luma(_ b: CVPixelBuffer?) -> Int? {
     CVPixelBufferLockBaseAddress(b, .readOnly); defer { CVPixelBufferUnlockBaseAddress(b, .readOnly) }
     if CVPixelBufferIsPlanar(b) {
         let v = Double(CVPixelBufferGetBaseAddressOfPlane(b, 0)!.load(fromByteOffset: 4000, as: UInt8.self))
-        return Int((v / 255 * 219 + 16).rounded())     // `run.sh`'s second build
+        // The stream's own video range, which the renderer's decoder gives since #13 (Picture Smoothing from 4:2:0), is the
+        // grey as it was made; the full range of `run.sh`'s second build is brought back to it.
+        if CVPixelBufferGetPixelFormatType(b) == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange { return Int(v) }
+        return Int((v / 255 * 219 + 16).rounded())
     }
     let v = Double(CVPixelBufferGetBaseAddress(b)!.load(fromByteOffset: 4001, as: UInt8.self))    // BGRA: back to video range
     return Int((v / 255 * 219 + 16).rounded())
