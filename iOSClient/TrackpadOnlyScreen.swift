@@ -16,6 +16,7 @@ struct TrackpadOnlyScreen: View {
     @ObservedObject private var keyboardFrame = KeyboardFrameMonitor.shared
     @Environment(\.duoEnvironment) private var duoEnv
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var latched: KeyModifiers = []
     @State private var locked: KeyModifiers = []
@@ -102,7 +103,8 @@ struct TrackpadOnlyScreen: View {
                     HostSettingsPanel(client: client, close: { closeSettings(restoreKeyboard: true) },
                                       pairThisDevice: openPairingOverlay, bottomInset: bottomInset)
                         .frame(width: geo.size.width, height: geo.size.height)
-                        .transition(.opacity.lettingGo)
+                        .transition(settingsTransition(height: geo.size.height, topInset: geo.safeAreaInsets.top))
+                        .zIndex(1)
                 }
                 if pairingOverlay {
                     PairingOverlay(client: client, scannerMode: CodeScanner.currentMode,
@@ -226,14 +228,23 @@ struct TrackpadOnlyScreen: View {
         switcher.release()
         keyboardBeforeSettings = keyboardShown
         overlay.setKeyboard(shown: false)
-        withAnimation(.easeOut(duration: 0.2)) { settingsOpen = true }
+        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .settingsMove) { settingsOpen = true }
     }
 
     private func closeSettings(restoreKeyboard: Bool) {
         guard settingsOpen else { return }
-        withAnimation(.easeOut(duration: 0.2)) { settingsOpen = false }
+        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .easeInOut(duration: SettingsPane.closeSeconds)) {
+            settingsOpen = false
+        } completion: {
+            if restoreKeyboard, !settingsOpen { AccessibilityNotification.ScreenChanged().post() }
+        }
         if restoreKeyboard, keyboardBeforeSettings { overlay.setKeyboard(shown: true) }
         keyboardBeforeSettings = false
+    }
+
+    /// Up from the bottom edge and back down there, as over the stream (StreamScreen's `settingsTransition`).
+    private func settingsTransition(height: CGFloat, topInset: CGFloat) -> AnyTransition {
+        (reduceMotion ? AnyTransition.opacity : MovedWhole.rising(SettingsPane.travel(height: height, topInset: topInset))).lettingGo
     }
 
     private func putAwayForOverlay() {
