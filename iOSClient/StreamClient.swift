@@ -345,7 +345,7 @@ final class StreamClient: ObservableObject {
     }
     @Published var thumbnails: [UInt32: UIImage] = [:] // by window ID
     /// What each was made from, as it came, to know the same one again. Main thread.
-    private var thumbnailData: [UInt32: Data] = [:]
+    private var thumbnailData = ThumbnailData()
     @Published var icons: [String: UIImage] = [:]      // by bundle ID
     @Published var apps: [AppInfo] = []                // installed apps, for "All apps"
 
@@ -594,6 +594,7 @@ final class StreamClient: ObservableObject {
     /// is in use"). The windows' pictures wait here and are shown as Settings goes. Main thread.
     var underSettings = false {
         didSet {
+            if underSettings != oldValue { thumbnailsInSight() }
             guard !underSettings, !waitingThumbnails.isEmpty else { return }
             let live = Set(windows.map(\.id)), came = waitingThumbnails.filter { live.contains($0.key) }
             waitingThumbnails = [:]
@@ -601,6 +602,38 @@ final class StreamClient: ObservableObject {
         }
     }
     private var waitingThumbnails: [UInt32: UIImage] = [:]
+
+    /// The window strips a person can see, each by its view's own ID (WindowStrip), and whether the Mac is to take thumbnails
+    /// for this device (kind 65): not once none was in sight for `ThumbnailPolicy.settle`. Main thread.
+    private var stripsInSight: Set<UUID> = []
+    private var takesThumbnails = true
+    /// This window of Sill's is in the background, though another may keep the app in front (ContentView).
+    var sceneInBackground = false { didSet { if sceneInBackground != oldValue { thumbnailsInSight() } } }
+    private var stripGone: DispatchWorkItem?
+
+    func strip(_ id: UUID, inSight: Bool) {
+        if inSight { stripsInSight.insert(id) } else { stripsInSight.remove(id) }
+        thumbnailsInSight()
+    }
+
+    /// Looked at wherever ThumbnailPolicy.inSight can change, and at each list: a session may begin in full screen.
+    private func thumbnailsInSight() {
+        if ThumbnailPolicy.inSight(strips: stripsInSight.count, underSettings: underSettings, inBackground: sceneInBackground) {
+            stripGone?.cancel(); stripGone = nil
+            guard !takesThumbnails else { return }
+            takesThumbnails = true
+            updateTakes()
+        } else if takesThumbnails, stripGone == nil {
+            let work = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.stripGone = nil
+                self.takesThumbnails = false
+                self.updateTakes()
+            }
+            stripGone = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + ThumbnailPolicy.settle, execute: work)
+        }
+    }
 
     /// A window's new picture. Main thread.
     func showThumbnail(_ image: UIImage, of window: UInt32) {
@@ -677,7 +710,7 @@ final class StreamClient: ObservableObject {
     /// Its renderer, made when a level other than Automatic is first chosen, let go at Automatic. Main thread.
     private var smoothingRenderer: MetalStreamRenderer?
     /// Whether this window's picture is offered to Picture in Picture now (PictureInPicture.setOffered): with
-    /// Picture Smoothing, the system's layer is fed then too (PictureSmoothing.route). Main thread.
+    /// Picture Smoothing, the system's layer is given its renderer's pictures then (PictureSmoothing.route). Main thread.
     var pictureInPictureOffered = false {
         didSet { if oldValue != pictureInPictureOffered { routeSmoothing() } }
     }
@@ -765,6 +798,9 @@ final class StreamClient: ObservableObject {
         onBlank = { view.blank() }
         takeWaited = { view.takeWaited() }
         takePace = { view.clock.close(elapsed: $0) }
+        #if DEBUG
+        takeFed = { view.takeFed() }
+        #endif
         return view
     }()
     /// On `queue`: the picture removed until the next keyframe (a locked Mac, docs/locked-mac-plan.md).
@@ -775,6 +811,10 @@ final class StreamClient: ObservableObject {
     private var takeWaited: (() -> Int)?
     /// On `queue`: what became of the frames of the second that just ended, this long (FrameClock); nil as `takeWaited`.
     private var takePace: ((Double) -> FramePace.Second)?
+    #if DEBUG
+    /// On `queue`: who decoded the frames since the last call (`-SillFrameLog 1`).
+    private var takeFed: (() -> HEVCDisplayView.Fed)?
+    #endif
 
     var onParameterSets: ((ParameterSets) -> Void)? {
         didSet {
@@ -5138,18 +5178,18 @@ final class StreamClient: ObservableObject {
         queue.async { [weak self] in self?.lockListed = false; self?.offConsoleListed = false; self?.unlockWaitsForKeyframe = false }
         active = .none
         thumbnails = [:]
-        thumbnailData = [:]
+        thumbnailData = ThumbnailData()
         waitingThumbnails = [:]
         icons = [:]
         quickIcons = [:]
         sharpAsks = SharpIcons.Asks()
         apps = []
         videoSize = .zero
-        displayView.clear()
-        // Never frozen for the next session (its end stopped Picture in Picture, paused or not): on the
-        // render queue, after a pause's freeze still queued there (#291).
+        // On the render queue, where its frames and the pictures shared with the system's layer come: none of this
+        // session's can follow the emptying. Never frozen for the next session (its end stopped Picture in Picture,
+        // paused or not), after a pause's freeze still queued there (#291).
         let view = displayView
-        queue.async { view.setFrozen(false) }
+        queue.async { view.clear(); view.setFrozen(false) }
         // Nor an interruption of its picture: the next session's starts afresh.
         keyframeRecovery = KeyframeRecovery()
         keyframeAskWork?.cancel()
@@ -5504,13 +5544,13 @@ final class StreamClient: ObservableObject {
         takesSaid = next
         send(.deviceTakes, payload: Wire.encode(next))
         #if DEBUG
-        print("takes: told the Mac: \(next.takesPicture ? "the picture" : "no picture"), \(next.takesSound ? "the sound" : "no sound")")
+        print("takes: told the Mac: \(next.takesPicture ? "the picture" : "no picture"), \(next.takesSound ? "the sound" : "no sound"), \(next.takesThumbnails ? "thumbnails" : "no thumbnails")")
         #endif
     }
 
     /// A recording has the Mac's sound from its first frame, muted or not: asked for from its count on.
     private var takesNow: DeviceTakes {
-        DeviceTakes.now(muted: soundMuted, recording: recording.phase != .idle, left: leftSill, inCall: liveSound)
+        DeviceTakes.now(muted: soundMuted, recording: recording.phase != .idle, left: leftSill, inCall: liveSound, thumbnails: takesThumbnails)
     }
 
     /// Share Camera's way out (StreamClient+Camera, DeviceCamera on its own queue): an offer or an epoch's format
@@ -6198,6 +6238,7 @@ final class StreamClient: ObservableObject {
                 if self.hostConnectionTest != list.connectionTest { self.hostConnectionTest = list.connectionTest }
                 self.updateStatsAsk()
                 self.hostTakes = list.deviceTakes
+                self.thumbnailsInSight()
                 self.updateTakes()
                 self.quantumListed(list.pqIdentity, on: from)
                 self.hostTextFocusChanged(list.textFocus)
@@ -6288,6 +6329,8 @@ final class StreamClient: ObservableObject {
                 if !self.underSettings || !self.thumbnails.keys.allSatisfy(live.contains) {
                     self.thumbnails = self.thumbnails.filter { live.contains($0.key) }
                 }
+                self.waitingThumbnails = self.waitingThumbnails.filter { live.contains($0.key) }
+                self.thumbnailData.keep(only: live)
                 // The first list after a move without a fence: if the Mac stopped the stream meanwhile,
                 // what this device was watching is picked again (`resumeSource`).
                 if let resume = self.resumeSource {
@@ -6351,10 +6394,11 @@ final class StreamClient: ObservableObject {
         case .thumbnail:
             guard let (windowID, jpeg) = ImageBlob.decodeThumbnail(data),
                   let image = UIImage(data: jpeg) else { return }
+            let from = connection
             DispatchQueue.main.async {
+                guard self.connection === from else { return }      // a replaced connection's: the new one brings every one
                 // The same picture again (a Mac before 0.7.1 sends each anew): nothing to draw.
-                guard self.thumbnails[windowID] == nil || self.thumbnailData[windowID] != jpeg else { return }
-                self.thumbnailData[windowID] = jpeg
+                guard self.thumbnailData.take(jpeg, for: windowID, shown: self.thumbnails[windowID] != nil) else { return }
                 self.showThumbnail(image, of: windowID)
             }
         case .appIcon:
@@ -6594,6 +6638,9 @@ final class StreamClient: ObservableObject {
                               videoBytes: Int(bytesPerSecond.rounded()),
                               keyframes: keyframeCounter, waited: takeWaited?() ?? 0, received: receivedBytes,
                               pace: takePace?(elapsed))
+        #if DEBUG
+        if let fed = takeFed?(), frameCounter > 0, UserDefaults.standard.bool(forKey: "SillFrameLog") { print("fed: \(fed.line)") }
+        #endif
         frameCounter = 0
         videoBytesCounter = 0
         keyframeCounter = 0

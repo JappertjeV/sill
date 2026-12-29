@@ -369,6 +369,10 @@ final class StreamServer {
     /// that changes. Called on the network queue.
     var onAudioHeardChanged: ((Bool) -> Void)?
     private var audioHeard = true
+    /// Whether any connected device shows its window strip now (ThumbnailPolicy.wanted), whenever that changes: the catalog
+    /// takes no thumbnails while none does. Called on the network queue.
+    var onThumbnailsShownChanged: ((Bool) -> Void)?
+    private var thumbnailsShown = true
     /// The current epoch's format message, for a device whose first packet of the epoch is next. On
     /// `queue`.
     private var audioFormat: (epoch: Int, data: Data)?
@@ -1532,6 +1536,7 @@ final class StreamServer {
         // Another device's picture comes before a test.
         if test.owner != nil { endTest(told: .streaming) }
         updatePictureRests()
+        updateThumbnailsShown()
         onClientCountChanged?(clients.count)
         directDevicesChanged()
         updateTicking()
@@ -2010,6 +2015,7 @@ final class StreamServer {
         updateTicking()
         updateSweep()
         updatePictureRests()
+        updateThumbnailsShown()
         if client.audioCodec != nil { updateAudioListeners() }
         if client.statsOn { statsSubscribersChanged() }
         if test.owner == id { endTest(told: nil) }
@@ -2610,6 +2616,19 @@ final class StreamServer {
             saysTakes(client, client.takes.takesSound ? "takes the sound again" : "takes no sound for now")
         }
         updateAudioListeners()
+        if client.takes.takesThumbnails != before.takesThumbnails {
+            saysTakes(client, client.takes.takesThumbnails ? "shows its window strip again" : "shows no window strip for now")
+            updateThumbnailsShown()
+        }
+    }
+
+    /// On `queue`: `onThumbnailsShownChanged`, when it changed.
+    private func updateThumbnailsShown() {
+        let now = ThumbnailPolicy.wanted(by: clients.values.map(\.takes))
+        guard now != thumbnailsShown else { return }
+        thumbnailsShown = now
+        print(now ? "Window thumbnails: taken again, a device shows its strip." : "Window thumbnails: none taken, no device shows its strip.")
+        onThumbnailsShownChanged?(now)
     }
 
     /// On `queue`: `client` takes no picture from now on, or takes it again (its person left Sill, or is back). While it
