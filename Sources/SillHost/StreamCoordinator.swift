@@ -5871,8 +5871,9 @@ package final class StreamCoordinator {
                 return lookThenType(b, from: connection)
             case .input(let event, let rect, let scale, let device):
                 // Held for the streamed window's app, which a locked Mac no longer streams (LockPolicy):
-                // whoever sent it, only the up of what it holds down still goes, where the pointer is.
-                if nowhere || gone(device) || lockReading.locked {
+                // whoever sent it, only the up of what it holds down still goes, where the pointer is. A trackpad's was
+                // never for that window: it only waited behind another device's, and goes where the pointer is.
+                if (nowhere && !trackpadOnly.contains(device)) || gone(device) || lockReading.locked {
                     if injector.releasesWhatItHolds(event, from: device) { injector.apply(event, in: .null, from: device) }
                     else { Stats.shared.bump(gone(device) ? "in.revoked" : lockReading.locked ? "in.locked" : "in.away") }
                     continue
