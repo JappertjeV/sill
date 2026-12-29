@@ -174,6 +174,15 @@ do {
         check(!kr.intersects(bookBand), "book keyRow does not intersect vertical fold band")
     }
     check(book.trackpad.width >= 900, "book trackpad spans the full canvas width")
+    if let kr = book.keyRow, let rest = book.trailingKeyRow, let lh = book.leadingHeader, let rh = book.trailingHeader {
+        check(kr.minX == lh.minX && kr.maxX == lh.maxX && rest.minX == rh.minX && rest.maxX == rh.maxX, "book keys stand on both pages, each as wide as its page's header")
+        check(rest.minY == kr.minY && rest.height == kr.height, "in one line")
+        check(book.hintFrame.midX == lh.midX, "book hint in the middle of the leading page")
+    } else {
+        check(false, "book keys expected on both pages")
+    }
+    let bare = TrackpadOnlyLayout(size: bookSize, fold: bookFold, keyRowVisible: false)
+    check(bare.keyRow == nil && bare.trailingKeyRow == nil, "none on either with the keys put away")
 }
 
 // MARK: - 4. Flat Landscape (951x669) & Flat Portrait (669x951)
@@ -581,7 +590,32 @@ do {
     d.removePersistentDomain(forName: name)
 }
 
-// MARK: - 14. The key row is as tall as its place
+// MARK: - 14. The hint, the dots and what stands in a widget
+
+do {
+    check(TrackpadOnlyMode.hintLines == "Drag to move the pointer.\nTap to click, two fingers to scroll.", "a hint in two lines breaks between its sentences")
+    for (width, height) in [(361.0, 531.0), (567.0, 300.0), (621.0, 788.0), (903.0, 503.0), (17.0, 17.0)] {
+        let across = TrackpadDotGrid.places(width), down = TrackpadDotGrid.places(height)
+        for (places, room) in [(across, width), (down, height)] {
+            guard let first = places.first, let last = places.last else { check(room < 2 * TrackpadDotGrid.margin, "no dots only where there is no room"); continue }
+            check(abs(first - (room - last)) < 0.001 && first >= TrackpadDotGrid.margin, "as much room on both sides of the dots, none on the edge (\(room))")
+            check(zip(places, places.dropFirst()).allSatisfy { abs($1 - $0 - TrackpadDotGrid.step) < 0.001 }, "and one step between them")
+        }
+    }
+    // Every size a cell of the deck and of the editor has, one to three cells high or wide.
+    for long in stride(from: 57.0, through: 400.0, by: 5) {
+        let ends = VolumeTrack.ends(long)
+        check(ends.icon >= 13 && ends.start >= ends.icon + 14 && ends.end >= 10 && long - ends.start - ends.end >= 20,
+              "the volume's speaker clear of the card's edge and of its track (\(long))")
+    }
+    // The 3 × 1 Spotify bar in the deck and in the editor.
+    for (width, height) in [(370.0, 93.0), (340.0, 85.0)] {
+        check(SpotifyBar.words(width: width, height: height) >= 90, "room for a song's name beside the controls (\(width))")
+        check(SpotifyBar.side(width: width, height: height) >= 44, "whose keys a finger still hits")
+    }
+}
+
+// MARK: - 15. The key row is as tall as its place
 
 do {
     // The layout has room for one row of keys. `.compact` metrics fold them into two, which then stood over the trackpad's end
