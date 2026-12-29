@@ -86,7 +86,7 @@ struct TrackpadOnlyScreen: View {
                 keyboardTop: keyboardTop(geo, posture: posture),
                 keyRowVisible: keyRowShown
             )
-            let metrics: PortraitMetrics = TrackpadOnlyMode.wideKeys(width: geo.size.width) ? .regular : .compact
+            let metrics: PortraitMetrics = TrackpadOnlyMode.wideKeys(width: geo.size.width) ? .regular : .phone
             let widgets = laptopWidgets
             let feed = layout.arrangement == .laptop ? LaptopWidgetFeed.kinds(of: widgets) : []
             let covered = settingsOpen || pairingOverlay
