@@ -781,6 +781,19 @@ enum MockCatalog {
         // …and has native touch (`WindowList.nativeTouch`) only with `-SillMockNativeTouch N` (0 not now, 1 it can, 2 ready):
         // without it, a Mac before native touch, with an older macOS or with its switch off.
         client.hostNativeTouch = c == .legacy || defaults.object(forKey: "SillMockNativeTouch") == nil ? nil : defaults.integer(forKey: "SillMockNativeTouch")
+        // …and is worked with no picture (`WindowList.trackpadPointer`): Trackpad Only's row, which `-SillMockTrackpadOnly 0` dims.
+        client.hostTrackpad = c == .legacy || defaults.string(forKey: "SillMockTrackpadOnly") == "0" ? nil : TrackpadOnly.generation
+        // …and says its volume and what Spotify plays (kind 69) with `-SillMockWidgets 1`, a song that does not exist, no artwork.
+        if c != .legacy, defaults.bool(forKey: "SillMockWidgets") {
+            client.hostWidgets = Widgets.generation
+            client.mockWidgets(WidgetState(volume: 0.6, muted: false, spotify: SpotifyWireState(status: Widgets.spotifyPlaying, track: "Example Song", artist: "Example Artist")))
+            // Beside them a few shortcuts, for this run alone: the argument domain cannot carry the layout, whose JSON it reads as a list.
+            var layout = LaptopWidgetLayout()
+            layout.add(LaptopWidgetLayout.volumeKind, width: 1, height: 3)
+            layout.add(LaptopWidgetLayout.spotifyKind)
+            for id in ["missionControl", "spotlight", "appSwitcher", "showDesktop", "dictation", "copy", "paste", "undo", "screenshot"] { layout.add(id) }
+            if let stored = layout.encoded() { defaults.register(defaults: [LaptopWidgetLayout.storageKey: stored]) }
+        }
         // …and shows in its menu that a device records the stream (`WindowList.recordings` 1, #284).
         client.hostRecordings = c == .legacy ? nil : 1
         // …and brings a window to the Desktop a device shows (`WindowList.desktopPick` 1, kind 54): the panel's Bring Windows

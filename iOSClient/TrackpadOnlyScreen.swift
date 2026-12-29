@@ -32,6 +32,14 @@ struct TrackpadOnlyScreen: View {
     @AppStorage(LaptopWidgetLayout.storageKey) private var widgetLayoutRaw = ""
     private var haptics: TrackpadHaptics { .shared }
 
+    #if DEBUG
+    /// DEBUG only, for the layout harness, as StreamScreen's: with Settings open, so it can be photographed in each pose.
+    init(client: StreamClient, settingsOpen: Bool = false) {
+        self.client = client
+        _settingsOpen = State(initialValue: settingsOpen)
+    }
+    #endif
+
     private var takers: Set<HardwareKeyboardPolicy.Taker> {
         var takers: Set<HardwareKeyboardPolicy.Taker> = []
         if settingsOpen { takers.insert(.settings) }

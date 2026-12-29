@@ -348,7 +348,7 @@ struct HostSettingsPanel: View {
     /// pane is made afresh at each opening). DEBUG `-SillSettingsPage` or `-SillSettingsScroll` open on a page.
     @State private var page: SettingsMenus.Page? = HostSettingsPanel.pageAtStart
     /// The Laptop Widget Layout page (LaptopWidgetEditor; an iPhone Duo's) over Touch and Trackpad, from its row.
-    @State private var widgetEditorOpen = false
+    @State private var widgetEditorOpen = HostSettingsPanel.widgetsAtStart
     /// An editor across the pane, the key row's or the widgets': the pages under it are covered.
     private var editing: Bool { keyRowShown || widgetEditorOpen }
     /// This opening of Settings (SettingsPaneKey), and where the open page's rows were left through a turn or a fold; the first
@@ -419,6 +419,15 @@ struct HostSettingsPanel: View {
     private static var keyRowAtStart: Bool {
         #if DEBUG
         UserDefaults.standard.string(forKey: "SillKeyRowEditor") != nil
+        #else
+        false
+        #endif
+    }
+
+    /// DEBUG `-SillWidgetEditor 1`, with `-SillSettingsPage touch`: Laptop Widget Layout's editor open at once, for a photo.
+    private static var widgetsAtStart: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "SillWidgetEditor")
         #else
         false
         #endif
@@ -1742,7 +1751,7 @@ struct HostSettingsPanel: View {
         h.touchMode = TouchMode.offered(isiOSAppOnMac: Self.onAMac)
         h.setup = !Self.onAMac && onStream
         h.tours = onStream
-        h.haptics = TrackpadHaptics.hardwareSupported
+        h.haptics = TrackpadHaptics.offered
         h.hapticStrength = trackpadHapticsEnabled
         h.clipboard = ClipboardPolicy.hostTakes(client.hostClipboard)
         h.sendFiles = DeviceFilesCopy.rows(client.filesOffering).shown
@@ -4190,7 +4199,7 @@ struct HostSettingsPanel: View {
         Footnote(text: TrackpadOnlyMode.tapDragFootnote)
 
         // Trackpad Haptics (TrackpadHapticPolicy / TrackpadHaptics): shown only on devices with Taptic Engine hardware.
-        if TrackpadHaptics.hardwareSupported {
+        if TrackpadHaptics.offered {
             Rows {
                 one(.trackpadHaptics)
                 if trackpadHapticsEnabled {

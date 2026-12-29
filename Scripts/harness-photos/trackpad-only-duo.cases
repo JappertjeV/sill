@@ -1,0 +1,17 @@
+# Trackpad Only: its screen in each of the Duo's poses and at an iPhone's size, the laptop pose with widgets (a made-up song), their
+# editor, and Settings' rows for it.
+#   Scripts/harness-photos.sh Scripts/harness-photos/trackpad-only-duo.cases --sheet
+closed             -SillLayout device -Sill.trackpadOnly 1 --pose=closed-upright --wait=6
+closed-side        -SillLayout device -Sill.trackpadOnly 1 --pose=closed-side --wait=6
+flat               -SillLayout device -Sill.trackpadOnly 1 --pose=flat-portrait --wait=6
+flat-side          -SillLayout device -Sill.trackpadOnly 1 --pose=flat-landscape --wait=6
+book               -SillLayout device -Sill.trackpadOnly 1 --pose=book --wait=6
+laptop             -SillLayout device -Sill.trackpadOnly 1 -SillMockWidgets 1 --pose=laptop --wait=6
+iphone             -SillLayout 402x874 -Sill.trackpadOnly 1 --pose=flat-portrait --wait=6
+editor-flat        -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 -SillSettingsPage touch -SillWidgetEditor 1 -SillMockWidgets 1 --pose=flat-portrait --wait=6
+editor-laptop      -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 -SillSettingsPage touch -SillWidgetEditor 1 -SillMockWidgets 1 --pose=laptop --wait=6
+editor-closed      -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 -SillSettingsPage touch -SillWidgetEditor 1 -SillMockWidgets 1 --pose=closed-upright --wait=6
+settings-closed    -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 --pose=closed-upright --wait=6
+settings-flat      -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 --pose=flat-portrait --wait=6
+settings-book      -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 --pose=book --wait=6
+settings-stream    -SillLayout device -SillSettings 1 -SillMockHaptics 1 -SillSettingsPage touch --pose=flat-portrait --wait=6

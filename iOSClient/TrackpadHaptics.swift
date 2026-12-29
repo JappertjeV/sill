@@ -16,6 +16,13 @@ final class TrackpadHaptics {
 
     /// Whether this device's hardware supports haptic playback.
     static let hardwareSupported = CHHapticEngine.capabilitiesForHardware().supportsHaptics
+    /// Whether Settings has their rows. DEBUG `-SillMockHaptics 1`: on a simulator too, which has no Taptic Engine, for a photo.
+    static let offered: Bool = {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "SillMockHaptics") { return true }
+        #endif
+        return hardwareSupported
+    }()
 
     private let defaults = UserDefaults.standard
     private var engine: CHHapticEngine?
