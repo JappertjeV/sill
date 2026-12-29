@@ -102,7 +102,9 @@ number	ConnectionTestWire.generation	1	main	main
 number	DesktopDisplays.byNameGeneration	1	claimed	#765 virtual-by-name	
 number	DesktopDisplays.startGeneration	1	main	main	
 number	DesktopPick.generation	1	main	main	
-number	DeviceTakes.generation	1	main	main	
+number	DeviceTakes.generation	2	main	main	
+number	DeviceTakes.firstGeneration	1	claimed	#9 of JappertjeV/sill perf/on-demand-thumbnails	
+number	DeviceTakes.thumbnailsGeneration	2	claimed	#9 of JappertjeV/sill perf/on-demand-thumbnails	
 number	DictatedBreak.checkedGeneration	2	claimed	#774 ios-suggestions	
 number	DictatedBreak.completionGeneration	3	claimed	#779 tap-suggestions-mac	
 number	DictatedBreak.generation	1	main	main	
@@ -283,6 +285,7 @@ field	CursorKind.standard	Bool?	0.7.0	main	skipped
 field	DesktopDisplays.Named.stop	String	claimed	#765 virtual-by-name	gated
 field	DeviceTakes.picture	Bool?	main	main	skipped
 field	DeviceTakes.sound	Bool?	main	main	skipped
+field	DeviceTakes.thumbnails	Bool?	claimed	#9 of JappertjeV/sill perf/on-demand-thumbnails	gated: list.deviceTakes 2 or more
 field	DictatedBreak.after	String?	claimed	#774 ios-suggestions	skipped
 field	DictatedBreak.answer	Int?	main	main	skipped
 field	DictatedBreak.ask	Int?	main	main	skipped
