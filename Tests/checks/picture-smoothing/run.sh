@@ -4,13 +4,19 @@
 # included), the shader's filters and their weights; then the shader on this Mac's GPU.
 #   Tests/checks/picture-smoothing/run.sh             compile and run the check
 #   Tests/checks/picture-smoothing/run.sh --mutants   one-line mutants of PictureSmoothing.swift and StreamShader.swift; each must fail a check
+#   Tests/checks/picture-smoothing/run.sh --bench     what the drawing and the decoding cost this Mac, before and after (no check)
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py" "$root"; exit; fi
+if [ "${1:-}" = "--bench" ]; then
+    mkdir -p "$out/bench-src" && cp "$here/bench.swift" "$out/bench-src/main.swift"
+    swiftc -O iOSClient/PictureSmoothing.swift iOSClient/StreamShader.swift "$out/bench-src/main.swift" -o "$out/bench" -framework Metal -framework VideoToolbox
+    "$out/bench"; exit
+fi
 rm -f "$out/check" "$out/gpu"
 swiftc -O iOSClient/PictureSmoothing.swift "$here/main.swift" -o "$out/check"
 "$out/check"
 # The shader on this Mac's GPU against the reference (it passes, saying so, without a Metal device).
 mkdir -p "$out/gpu-src" && cp "$here/gpu.swift" "$out/gpu-src/main.swift"     # top-level code lives in main.swift
-swiftc -O iOSClient/PictureSmoothing.swift iOSClient/StreamShader.swift "$out/gpu-src/main.swift" -o "$out/gpu" -framework Metal
+swiftc -O iOSClient/PictureSmoothing.swift iOSClient/StreamShader.swift "$out/gpu-src/main.swift" -o "$out/gpu" -framework Metal -framework VideoToolbox
 "$out/gpu"
