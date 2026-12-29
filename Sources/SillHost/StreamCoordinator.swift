@@ -1280,6 +1280,8 @@ package final class StreamCoordinator {
             audio.setHeard(heard)                       // the encoding, at once
             Task { @MainActor in self?.audioHeard(heard) }   // the capture, after a grace
         }
+        // No device shows its window strip: the catalog takes no thumbnails until one does.
+        server.onThumbnailsShownChanged = { [weak self] shown in Task { @MainActor in self?.catalog.thumbnailsShown = shown } }
         server.onAudioListenersChanged = { [weak self] count in
             Task { @MainActor in
                 guard let self else { return }
@@ -5701,6 +5703,7 @@ package final class StreamCoordinator {
         }
         let server = self.server
         enc.rests = { server.pictureRests }
+        enc.needsClose = { server.keyframesClose }
         enc.onEncoded = { [weak self] data, isKey, parameterSets, note in
             let now = Date().timeIntervalSince1970
             if let ps = parameterSets {

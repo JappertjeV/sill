@@ -5,11 +5,22 @@ import os, subprocess, sys, tempfile
 WT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL = "iOSClient/PictureSmoothing.swift"; SHADER = "iOSClient/StreamShader.swift"
 MUTANTS = [
-    ("the system's picture flushed at once (black until the keyframe)", MODEL, "Handover(keepSystem: from.system && !from.own && to.own && !to.system,",
+    ("the system's picture flushed at once (black until the keyframe)", MODEL, "Handover(keepSystem: from.system == .stream && !from.own && to.own && to.system == .nothing,",
      "Handover(keepSystem: false,"),
-    ("the renderer cleared at once (black until the keyframe)", MODEL, "keepOwn: from.own && !from.system && to.system && !to.own)", "keepOwn: false)"),
-    ("the system's picture kept though the renderer already drew", MODEL, "keepSystem: from.system && !from.own && to.own", "keepSystem: from.system && to.own"),
-    ("the renderer kept though the system's layer already had a picture", MODEL, "keepOwn: from.own && !from.system && to.system", "keepOwn: from.own && to.system"),
+    ("the renderer cleared at once (black until the keyframe)", MODEL, "keepOwn: from.own && from.system == .nothing && to.system == .stream && !to.own)", "keepOwn: false)"),
+    ("the system's picture kept though the renderer already drew", MODEL, "keepSystem: from.system == .stream && !from.own", "keepSystem: from.system != .nothing"),
+    ("the system's picture kept to be flushed though it gets the renderer's", MODEL, "to.own && to.system == .nothing,", "to.own,"),
+    ("the renderer kept though the system's layer already had a picture", MODEL, "keepOwn: from.own && from.system == .nothing", "keepOwn: from.own"),
+    ("no bridge as Picture in Picture starts", MODEL, "from.own && from.system == .decoded && to == .systemOnly && !waiting && !frozen", "false"),
+    ("a bridge over a locked Mac's cover", MODEL, "to == .systemOnly && !waiting && !frozen", "to == .systemOnly && !frozen"),
+    ("a bridge while paused", MODEL, "to == .systemOnly && !waiting && !frozen", "to == .systemOnly && !waiting"),
+    ("a bridge from a renderer that shared nothing", MODEL, "from.own && from.system == .decoded && to", "from.own && to"),
+    ("the last picture never shared", MODEL, "looking = lastFrame > now - every || (decoding && lastFrame > now - Self.longestDecode)", "looking = false"),
+    ("a look for ever", MODEL, "looking = lastFrame > now - every || (decoding && lastFrame > now - Self.longestDecode)", "looking = true"),
+    ("a slow last frame given up on", MODEL, " || (decoding && lastFrame > now - Self.longestDecode)", ""),
+    ("a frame that never comes looked for for ever", MODEL, "(decoding && lastFrame > now - Self.longestDecode)", "decoding"),
+    ("a look for every frame", MODEL, "            guard !looking else { return nil }\n", ""),
+    ("a stopped look never starts again", MODEL, "mutating func stop() { looking = false }", "mutating func stop() {}"),
     ("an HDR picture drawn in 8 bits by Sill's renderer", MODEL, "guard level.usesOwnRenderer, metal, !hdr else", "guard level.usesOwnRenderer, metal else"),
     ("an unknown value kept", MODEL, "raw.flatMap(PictureSmoothing.init(rawValue:)) ?? .automatic", ".automatic"),
     ("Automatic uses Sill's renderer", MODEL, "var usesOwnRenderer: Bool { self != .automatic }", "var usesOwnRenderer: Bool { true }"),
@@ -28,16 +39,17 @@ MUTANTS = [
     ("the shader's bicubic far lobe dropped", SHADER, "if (x < 2.0) { return -0.5 * x * x * x + 2.5 * x * x - 4.0 * x + 2.0; }", ""),
     ("the shader's Lanczos-2", SHADER, "if (x >= 3.0) { return 0.0; }", "if (x >= 2.0) { return 0.0; }"),
     ("the shader's nearest rounds", SHADER, "int k = min(m - 1, int(along / scale));", "int k = min(m - 1, int(round(along / scale)));"),
-    ("the shader reads the wrong axis", SHADER, "acc += src.read(across ? uint2(kk, other) : uint2(other, kk)) * w;", "acc += src.read(uint2(kk, other)) * w;"),
+    ("the shader reads the wrong axis", SHADER, "acc += texel(src, chroma, to, across ? uint2(kk, other) : uint2(other, kk)) * w;", "acc += texel(src, chroma, to, uint2(kk, other)) * w;"),
     ("no clamp on the last pass", SHADER, "return p.clampOut != 0 ? clamp(out, 0.0, 1.0) : out;", "return out;"),
     ("a new decoder at any frame", MODEL, "        return isKeyframe ? .restart : .wait\n", "        return .restart\n"),
     ("no new decoder ever", MODEL, "        return isKeyframe ? .restart : .wait\n", "        return .wait\n"),
     ("a new decoder at every keyframe", MODEL, "        guard decoderGone else { return .decode }\n", "        guard decoderGone || isKeyframe else { return .decode }\n"),
-    ("the hidden layer's count shown", MODEL, "var systemDraws: Bool { !own }", "var systemDraws: Bool { system }"),
+    ("the hidden layer's count shown", MODEL, "var systemDraws: Bool { !own }", "var systemDraws: Bool { system != .nothing }"),
     ("no Metal still smooths", MODEL, "guard level.usesOwnRenderer, metal, !hdr else { return .systemOnly }", "guard level.usesOwnRenderer, !hdr else { return .systemOnly }"),
     ("Picture in Picture showing keeps the renderer", MODEL, "        if pipActive { return .systemOnly }\n", ""),
-    ("Picture in Picture offered, the system's layer not fed", MODEL, "return Route(system: pipOffered, own: true)", "return Route(system: false, own: true)"),
-    ("the system's layer fed beside the renderer always", MODEL, "return Route(system: pipOffered, own: true)", "return Route(system: true, own: true)"),
+    ("Picture in Picture offered, the system's layer not fed", MODEL, "return Route(system: pipOffered ? .decoded : .nothing, own: true)", "return Route(system: .nothing, own: true)"),
+    ("the system's layer fed beside the renderer always", MODEL, "return Route(system: pipOffered ? .decoded : .nothing, own: true)", "return Route(system: .decoded, own: true)"),
+    ("the stream decoded twice while offered, as before 2026-12-27", MODEL, "pipOffered ? .decoded : .nothing", "pipOffered ? .stream : .nothing"),
     ("the zoom ignored", MODEL, "let zoomed = zoomScale > 1", "let zoomed = false"),
     ("the drawable at the screen's scale alone, zoomed", MODEL, "let k = screenScale * (zoomed ? zoomScale : 1)", "let k = screenScale"),
     ("the edges not on whole pixels", MODEL, "        if !zoomed {\n            let left", "        if false {\n            let left"),
@@ -47,6 +59,22 @@ MUTANTS = [
     ("the columns past the drawable drawn", MODEL, "x1 = min(Int(drawable.width), Int(picture.maxX.rounded(.up)))", "x1 = Int(picture.maxX.rounded(.up))"),
     ("the rows above the drawable drawn", MODEL, "let y0 = max(0, Int(picture.minY.rounded(.down)))", "let y0 = Int(picture.minY.rounded(.down))"),
     ("the sample point not the pixel's centre", MODEL, "(Double(i) + 0.5 - Double(origin))", "(Double(i) - Double(origin))"),
+    ("Low in one pass where the picture gets narrower", MODEL, "if filter == .bilinear, p.width >= width, p.height >= height", "if filter == .bilinear, p.height >= height"),
+    ("Low in one pass where the picture gets lower", MODEL, "if filter == .bilinear, p.width >= width, p.height >= height", "if filter == .bilinear, p.width >= width"),
+    ("the same width taken for one for one", MODEL, "p.width == width && p.height == height && p.minX", "p.width == width && p.minX"),
+    ("the same height taken for one for one", MODEL, "p.width == width && p.height == height && p.minX", "p.height == height && p.minX"),
+    ("one for one between columns", MODEL, " && p.minX == p.minX.rounded()", ""),
+    ("one for one between rows", MODEL, " && p.minY == p.minY.rounded()", ""),
+    ("one for one in two passes", MODEL, "if filter == .nearest || oneForOne", "if filter == .nearest"),
+    ("the only pass from the part that shows", MODEL, "height: y1 - y0), picture.origin, picture.size)", "height: y1 - y0), CGPoint(x: x0, y: y0), picture.size)"),
+    ("the only pass's pixel centre off by half", SHADER, "float2 c = at - 0.5;", "float2 c = at;"),
+    ("the only pass's edges not clamped", SHADER, "b = uint2(clamp(k + 1, int2(0), last));", "b = uint2(k + 1);"),
+    ("the only pass's blend swapped", SHADER, "texel(src, chroma, to, b), f.x), f.y);", "texel(src, chroma, to, b), f.y), f.x);"),
+    ("the colour plane lying in the middle of its four pixels", SHADER, "float2(at) * 0.5 + 0.5)", "float2(at) * 0.5 + 0.25)"),
+    ("the colour not clamped before the filter", SHADER, "float4(saturate(float3(dot(to.red, c), dot(to.green, c), dot(to.blue, c))), 1.0)", "float4(float3(dot(to.red, c), dot(to.green, c), dot(to.blue, c)), 1.0)"),
+    ("video range taken for full", SHADER, "== kCVPixelFormatType_420YpCbCr8BiPlanarFullRange", "!= 0"),
+    ("every frame BT.709", SHADER, "matrix: CVBufferCopyAttachment(image, kCVImageBufferYCbCrMatrixKey, nil) as? String", "matrix: nil"),
+    ("Cb and Cr swapped", SHADER, "red = row(0, 2 * (1 - kr))", "red = row(2 * (1 - kr), 0)"),
 ]
 
 def build_and_run(model, shader, t):
@@ -54,7 +82,7 @@ def build_and_run(model, shader, t):
     os.makedirs(os.path.join(t, "g"), exist_ok=True)
     gmain = os.path.join(t, "g", "main.swift"); open(gmain, "w").write(open(os.path.join(HERE, "gpu.swift")).read())
     subprocess.run(["swiftc", "-O", model, os.path.join(HERE, "main.swift"), "-o", check], capture_output=True)
-    subprocess.run(["swiftc", "-O", model, shader, gmain, "-o", gpu, "-framework", "Metal"], capture_output=True)
+    subprocess.run(["swiftc", "-O", model, shader, gmain, "-o", gpu, "-framework", "Metal", "-framework", "VideoToolbox"], capture_output=True)
     if not (os.path.exists(check) and os.path.exists(gpu)): return None, "did not compile"
     for exe in (check, gpu):
         r = subprocess.run([exe], capture_output=True, text=True, timeout=300)

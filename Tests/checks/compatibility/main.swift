@@ -1160,7 +1160,7 @@ check(QuantumIdentity.exporterLabel == "EXPORTER-sill-pq-identity-v1" && Quantum
       && QuantumIdentity.message(role: .mac, exporter: Data(repeating: 1, count: 32), own: Data(repeating: 2, count: 32), peer: Data(repeating: 3, count: 32))?.count == 118,
       "what is signed never changes: the label, the lengths")
 // What a device takes of the stream (kind 65, DeviceTakes): whole each time, `{}` everything.
-check(DeviceTakes.generation == 1 && StreamMessageKind.deviceTakes.rawValue == 65, "device takes generation 1, kind 65")
+check(DeviceTakes.generation == 2 && StreamMessageKind.deviceTakes.rawValue == 65, "device takes generation 2, kind 65")
 check(json(DeviceTakes()) == "{}" && json(DeviceTakes(sound: false)) == #"{"sound":false}"# && json(DeviceTakes(picture: false)) == #"{"picture":false}"#
       && json(DeviceTakes(picture: false, sound: false)) == #"{"picture":false,"sound":false}"#, "its four forms: \(json(DeviceTakes(sound: false)))")
 for picture in [false, true] { for sound in [false, true] {
@@ -1182,7 +1182,7 @@ check(decodedOld != nil && decodedOld?.macKeys == nil && Wire.decode(ReaderBefor
 var reads = WindowList(macName: "Mac mini", windows: [], active: .none)
 check(!json(reads).contains("deviceTakes") && !DeviceTakes.hostSays(reads.deviceTakes), "a list without it says nothing")
 reads.deviceTakes = DeviceTakes.generation
-check(json(reads).contains(#""deviceTakes":1"#) && Wire.decode(WindowList.self, from: Wire.encode(reads))?.deviceTakes == 1, "the list's deviceTakes round trip")
+check(json(reads).contains(#""deviceTakes":2"#) && Wire.decode(WindowList.self, from: Wire.encode(reads))?.deviceTakes == 2, "the list's deviceTakes round trip")
 check(decodedOld != nil && decodedOld?.deviceTakes == nil && Wire.decode(ReaderBefore.self, from: Wire.encode(reads))?.macName == "Mac mini", "none in an older list; an older reader skips it")
 let quietOne = DeviceTakes(sound: false)
 check(DeviceTakes.next(hostSays: 1, said: .everything, now: quietOne) == quietOne && DeviceTakes.next(hostSays: 2, said: quietOne, now: .everything) == .everything,
@@ -1192,10 +1192,10 @@ check(DeviceTakes.next(hostSays: 1, said: quietOne, now: quietOne) == nil && Dev
 check(DeviceTakes.now(muted: false, recording: false, left: false) == .everything && DeviceTakes.now(muted: true, recording: false, left: false) == quietOne
       && DeviceTakes.now(muted: true, recording: true, left: false) == .everything && DeviceTakes.now(muted: false, recording: true, left: false) == .everything,
       "a muted device takes no sound, unless it records")
-check([false, true].allSatisfy { m in [false, true].allSatisfy { DeviceTakes.now(muted: m, recording: $0, left: true) == DeviceTakes(picture: false, sound: false) } },
+check([false, true].allSatisfy { m in [false, true].allSatisfy { DeviceTakes.now(muted: m, recording: $0, left: true) == DeviceTakes(picture: false, sound: false, thumbnails: false) } },
       "once its person has left Sill it takes nothing")
-check([false, true].allSatisfy { r in DeviceTakes.now(muted: false, recording: r, left: true, inCall: true) == DeviceTakes(picture: false, sound: true)
-          && DeviceTakes.now(muted: true, recording: r, left: true, inCall: true) == DeviceTakes(picture: false, sound: false) },
+check([false, true].allSatisfy { r in DeviceTakes.now(muted: false, recording: r, left: true, inCall: true) == DeviceTakes(picture: false, sound: true, thumbnails: false)
+          && DeviceTakes.now(muted: true, recording: r, left: true, inCall: true) == DeviceTakes(picture: false, sound: false, thumbnails: false) },
       "but in a call that goes on through its microphone the sound, not muted, and no picture")
 check(DeviceTakes.now(muted: false, recording: false, left: false, inCall: true) == .everything && DeviceTakes.now(muted: true, recording: false, left: false, inCall: true) == quietOne
       && DeviceTakes.now(muted: true, recording: true, left: false, inCall: true) == .everything, "in front a call changes nothing")
@@ -1219,6 +1219,25 @@ check(DeviceTakes.saidByHello(trackpadOnly: true, hostTrackpad: 1) == pad && Dev
       && DeviceTakes.saidByHello(trackpadOnly: false, hostTrackpad: 1) == .everything, "what the hello said, to a host that read it")
 check(DeviceTakes.next(hostSays: 1, hostTrackpad: 1, said: .saidByHello(trackpadOnly: true, hostTrackpad: 1), now: .everything) == .everything,
       "a switch turned off while it connected is told: the hello said trackpad")
+// Generation 2, the window strip out of sight (`thumbnails`): told only to a host that says 2, so one that says 1 hears what it did.
+let noStrip = DeviceTakes(thumbnails: false)
+check(json(noStrip) == #"{"thumbnails":false}"# && DeviceTakes.read(Wire.encode(noStrip)) == noStrip && !noStrip.takesThumbnails
+      && noStrip.takesPicture && noStrip.takesSound, "no strip in sight: its form, round trip, and nothing else stops")
+check(DeviceTakes.everything.takesThumbnails && DeviceTakes.read(Data(#"{"sound":false}"#.utf8))?.takesThumbnails == true
+      && DeviceTakes.read(Data(#"{"thumbnails":true}"#.utf8)) == .everything, "a device that says nothing of its strip takes thumbnails")
+check(DeviceTakes.now(muted: false, recording: false, left: false, thumbnails: false) == noStrip
+      && DeviceTakes.now(muted: true, recording: false, left: false, thumbnails: true) == quietOne, "what it takes now has its strip")
+check(DeviceTakes.next(hostSays: 2, said: .everything, now: noStrip) == noStrip && DeviceTakes.next(hostSays: 3, said: noStrip, now: .everything) == .everything
+      && DeviceTakes.next(hostSays: 2, said: noStrip, now: noStrip) == nil, "a host of generation 2 or later is told of the strip, once")
+check(DeviceTakes.next(hostSays: 1, said: .everything, now: noStrip) == nil && DeviceTakes.next(hostSays: nil, said: .everything, now: noStrip) == nil
+      && DeviceTakes.next(hostSays: 1, said: .everything, now: DeviceTakes(sound: false, thumbnails: false)) == quietOne
+      && DeviceTakes.next(hostSays: 1, said: quietOne, now: DeviceTakes(sound: false, thumbnails: false)) == nil,
+      "a host of generation 1 hears nothing of it")
+// Both (Trackpad Only beside the strip): a trackpad has no strip, and says nothing of one.
+check(!pad.takesThumbnails && !restingPad.takesThumbnails && DeviceTakes(thumbnails: false, trackpadOnly: true) == pad
+      && DeviceTakes.now(muted: false, recording: false, left: false, thumbnails: true, trackpadOnly: true) == pad, "a trackpad keeps no thumbnails going")
+check(DeviceTakes.next(hostSays: 2, hostTrackpad: 1, said: noStrip, now: pad) == pad
+      && DeviceTakes.next(hostSays: 2, hostTrackpad: 1, said: pad, now: noStrip) == noStrip, "into Trackpad Only and back with the strip out of sight")
 // A sound that wakes a device's output (AudioRest): the hello's `soundRests`.
 var rests = Hello(appVersion: "0.7.1")
 check(!json(rests).contains("soundRests") && AudioRest.generation == 1, "a hello without it says nothing")

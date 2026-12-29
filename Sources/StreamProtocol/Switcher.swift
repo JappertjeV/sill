@@ -301,9 +301,9 @@ public struct WindowList: Codable {
     /// after the initializer, as `keyRepeat`.
     public var appDates: Int?
 
-    /// Whether this host reads what a device takes of the stream (kind 65, DeviceTakes.swift): 1 (`DeviceTakes.generation`)
-    /// stops a device's sound or picture while the device says so. In every list, a locked Mac's too. Nil from every host
-    /// before it: a device sends it no kind 65, and gets both all the time. Set after the initializer, as `keyRepeat`.
+    /// Whether this host reads what a device takes of the stream (kind 65, DeviceTakes.swift): 1 stops a device's
+    /// sound or picture while the device says so, 2 (`DeviceTakes.generation`) the window thumbnails too. In every list, a locked Mac's too. Nil from every host
+    /// before it: a device sends it no kind 65, and gets everything all the time. Set after the initializer, as `keyRepeat`.
     public var deviceTakes: Int?
 
     /// Whether this host proves a post-quantum identity on each connection and reads a device's proof (kind 66,

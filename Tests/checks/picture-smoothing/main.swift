@@ -101,8 +101,9 @@ do {
 }
 
 // Which layer is fed the frames (route): Automatic, or no Metal, is today's path exactly, whatever Picture
-// in Picture does; a level draws with Sill's renderer alone, with the system's layer too while Picture in
-// Picture is offered (iOS takes that layer's picture as Sill leaves), and the system's alone while it shows.
+// in Picture does; a level draws with Sill's renderer alone, which shares the pictures it decoded with the system's
+// layer while Picture in Picture is offered (iOS takes that layer's picture as Sill leaves), and the system's layer
+// alone, decoding for itself, while it shows.
 typealias R = S.Route
 for offered in [false, true] {
     for active in [false, true] {
@@ -115,10 +116,10 @@ for offered in [false, true] {
     }
 }
 for level in [S.none, .low, .medium, .high] {
-    check(S.route(level, metal: true, pipOffered: false, pipActive: false) == R(system: false, own: true),
+    check(S.route(level, metal: true, pipOffered: false, pipActive: false) == R(system: .nothing, own: true),
           "\(level.title): Sill's renderer alone, the system's layer fed nothing")
-    check(S.route(level, metal: true, pipOffered: true, pipActive: false) == R(system: true, own: true),
-          "\(level.title), Picture in Picture offered: both, so iOS has a picture to take")
+    check(S.route(level, metal: true, pipOffered: true, pipActive: false) == R(system: .decoded, own: true),
+          "\(level.title), Picture in Picture offered: the renderer's decoded pictures, so iOS has one to take")
     check(S.route(level, metal: true, pipOffered: true, pipActive: true) == .systemOnly
           && S.route(level, metal: true, pipOffered: false, pipActive: true) == .systemOnly,
           "\(level.title), Picture in Picture showing: the system's layer alone")
@@ -126,21 +127,78 @@ for level in [S.none, .low, .medium, .high] {
 check(S.allCases.allSatisfy { l in [false, true].allSatisfy { o in [false, true].allSatisfy { a in
     S.route(l, metal: true, pipOffered: o, pipActive: a, hdr: true) == .systemOnly } } }, "an HDR picture: the system's layer alone, whatever the level")
 check(S.allCases.allSatisfy { l in [false, true].allSatisfy { o in [false, true].allSatisfy { a in
-    let r = S.route(l, metal: true, pipOffered: o, pipActive: a); return r.system || r.own } } }, "never neither")
+    let r = S.route(l, metal: true, pipOffered: o, pipActive: a); return r.system == .stream || r.own } } }, "never neither")
+// The point of it (2026-12-27): whatever the level, the offer and the curve, one decoder has the stream, never two.
+check(S.allCases.allSatisfy { l in [false, true].allSatisfy { m in [false, true].allSatisfy { o in [false, true].allSatisfy { a in
+    [false, true].allSatisfy { h in S.route(l, metal: m, pipOffered: o, pipActive: a, hdr: h).decoders == 1 } } } } }, "every route decodes the stream once")
+check(R(system: .stream, own: true).decoders == 2, "the route before 2026-12-27 decoded it twice")
 
 // A change of route keeps the picture on screen until the path that takes over has a frame (never black for the
 // keyframe's wait): every pair of the three routes there are.
-let own = R(system: false, own: true), both = R(system: true, own: true), sys = R.systemOnly
+let own = R(system: .nothing, own: true), both = R(system: .decoded, own: true), sys = R.systemOnly
 // Whose picture is on screen: the system layer's count of the frames it showed is Stats for Nerds' only then (review-071-ios-ui, 5).
 check(sys.systemDraws && !own.systemDraws && !both.systemDraws, "the system layer's own count counts only while its picture is the one on screen")
 typealias H = S.Handover
 check(S.handover(from: sys, to: own) == H(keepSystem: true, keepOwn: false), "Automatic to a level: the system's picture stays until the renderer draws")
 check(S.handover(from: own, to: sys) == H(keepSystem: false, keepOwn: true), "a level to Automatic: the renderer's picture stays until the system's layer shows one")
-check(S.handover(from: sys, to: both) == H(keepSystem: false, keepOwn: false), "the system's layer still fed: nothing to keep")
+check(S.handover(from: sys, to: both) == H(keepSystem: false, keepOwn: false), "the system's layer gets the renderer's pictures over its own last one: nothing to keep")
 check(S.handover(from: both, to: own) == H(keepSystem: false, keepOwn: false), "the renderer already drawing: nothing to keep")
 check(S.handover(from: both, to: sys) == H(keepSystem: false, keepOwn: false), "Picture in Picture's start: the system's layer already has its picture")
 check(S.handover(from: own, to: both) == H(keepSystem: false, keepOwn: false), "the renderer goes on: nothing to keep")
 for r in [own, both, sys] { check(S.handover(from: r, to: r) == H(keepSystem: false, keepOwn: false), "no change: nothing kept (\(r))") }
+
+// While the system's layer waits for its first keyframe the renderer goes on decoding for it (bridges): only from pictures it
+// shared, and never over a wait of its own (a locked Mac's cover, a new source) or a paused Picture in Picture.
+check(S.bridges(from: both, to: sys, waiting: false, frozen: false), "Picture in Picture's start: the renderer decodes on until the keyframe")
+check(!S.bridges(from: both, to: sys, waiting: true, frozen: false), "nothing to go on with while the picture itself waits for a keyframe")
+check(!S.bridges(from: both, to: sys, waiting: false, frozen: true), "paused: nothing goes on")
+for (a, b) in [(own, sys), (sys, sys), (own, both), (both, own), (sys, both), (both, both)] {
+    check(!S.bridges(from: a, to: b, waiting: false, frozen: false), "no bridge from \(a) to \(b)")
+}
+
+// When the system's layer gets a decoded picture (Sharing): ten a second at most, whatever the stream's rate, and always
+// the last one, since a still window sends no frame after it.
+do {
+    /// Frames at `fps` for `seconds`, then none; each decoded `decode` seconds after it came. What the layer was given, and when.
+    func run(fps: Double, seconds: Double, every: Double, decode: Double = 0.012) -> (looks: Int, last: Int?, stalest: Double, ends: Bool) {
+        var s = S.Sharing(), due: Double?, looks = 0, last: Int?, stalest = 0.0
+        let n = Int(fps * seconds)
+        func look(_ at: Double) {
+            let i = min(n - 1, Int(((at - decode) * fps + 1e-6).rounded(.down)))
+            if i >= 0 { last = i; stalest = max(stalest, min(at, Double(n - 1) / fps) - Double(i) / fps) }
+            looks += 1
+            due = s.looked(now: at, every: every, decoding: at < Double(n - 1) / fps + decode)
+        }
+        for i in 0..<n {
+            let t = Double(i) / fps
+            while let d = due, d <= t { look(d) }
+            if let d = s.came(now: t, every: every) { due = d }
+        }
+        var more = 0
+        while let d = due, more < 100 { look(d); more += 1 }
+        return (looks, last, stalest, due == nil)
+    }
+    for fps in [24.0, 30, 60, 75, 120] {
+        let r = run(fps: fps, seconds: 10, every: S.Sharing.covered)
+        check(r.looks <= 102 && r.looks >= 95, "\(Int(fps)) fps for 10 s: about ten pictures a second for the covered layer (\(r.looks))")
+        check(r.last == Int(fps) * 10 - 1 && r.ends, "\(Int(fps)) fps: the last frame reaches it, and then nothing more is looked at")
+        check(r.stalest <= 0.06, "\(Int(fps)) fps: a picture it is given is never older than its decoding and a frame (\(r.stalest))")
+    }
+    let one = run(fps: 1, seconds: 1, every: S.Sharing.covered)
+    check(one.looks == 1 && one.last == 0 && one.ends, "one frame of a still window: one look, one picture")
+    let bridge = run(fps: 120, seconds: 1, every: S.Sharing.bridging)
+    check(bridge.looks >= 28 && bridge.looks <= 32, "while it takes over, thirty a second (\(bridge.looks))")
+    for (decode, every) in [(0.15, S.Sharing.covered), (0.5, S.Sharing.covered), (0.05, S.Sharing.bridging)] {
+        let slow = run(fps: 1, seconds: 1, every: every, decode: decode)
+        check(slow.last == 0 && slow.ends, "one frame that takes \(decode) s to decode, looked for every \(every) s: it reaches the layer")
+    }
+    let never = run(fps: 1, seconds: 1, every: S.Sharing.covered, decode: 1e9)
+    check(never.last == nil && never.ends && never.looks <= 21, "one that never comes is not looked for for ever")
+    var s = S.Sharing()
+    check(s.came(now: 5, every: 0.1) == 5.1 && s.came(now: 5.01, every: 0.1) == nil, "one look out at a time")
+    s.stop()
+    check(s.came(now: 5.02, every: 0.1) == 5.02 + 0.1, "stopped: the next frame starts it again")
+}
 
 // Where the renderer draws (plan).
 func near(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) < 1e-9 }
@@ -206,6 +264,31 @@ check(S.plan(bounds: .zero, screenScale: 2, videoRect: fitted, zoomScale: 1, vis
       "no view or no picture yet: no plan (nothing drawn)")
 check(S.plan(bounds: pane, screenScale: 2, videoRect: fitted, zoomScale: 2, visible: CGRect(x: 0, y: 0, width: 200, height: 20)) == nil,
       "zoomed into the letterbox alone: no plan (black)")
+
+// One pass where it draws what the two would (`passes`), and where that pass lies.
+func planned(_ w: CGFloat, _ h: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> S.Plan {
+    S.Plan(layerFrame: CGRect(x: 0, y: 0, width: 1000, height: 1000), drawable: CGSize(width: 1000, height: 1000),
+           picture: CGRect(x: x, y: y, width: w, height: h), x0: 0, x1: 1000, y0: 0, y1: 1000)
+}
+func passes(_ f: S.Filter, _ p: S.Plan) -> S.Passes { S.passes(f, plan: p, sourceWidth: 800, sourceHeight: 500) }
+let every: [S.Filter] = [.nearest, .bilinear, .bicubic, .lanczos]
+func all(_ plans: [S.Plan], _ filters: [S.Filter], _ want: S.Passes) -> Bool {
+    plans.allSatisfy { p in filters.allSatisfy { f in passes(f, p) == want } }
+}
+check(all([planned(700, 400), planned(900, 600), planned(801.5, 499.2, x: -0.3)], [.nearest], .one(.nearest)), "None: one pass at every scale")
+check(all([planned(800, 500, x: 3, y: -40)], every, .one(.nearest)), "one for one on whole pixels: one pass, every level a copy")
+check(all([planned(800, 500, x: 0.5), planned(800, 500, y: 0.5)], [.bicubic, .lanczos], .two),
+      "the same size between pixels, in either direction, is not one for one")
+check(all([planned(900, 600), planned(900, 500), planned(800, 600), planned(800, 500, x: 0.5)], [.bilinear], .one(.bilinear)),
+      "Low: one pass where the picture shrinks in neither direction")
+check(all([planned(799, 499), planned(799, 600), planned(900, 499)], [.bilinear], .two),
+      "Low: both passes where it shrinks in either direction, so its filter widens")
+check(all([planned(799, 499), planned(900, 600), planned(800, 501), planned(801, 500)], [.bicubic, .lanczos], .two),
+      "Medium and High: both passes at any other size")
+if let p = S.plan(bounds: pane, screenScale: 2, videoRect: fitted, zoomScale: 2, visible: CGRect(x: 100, y: 0, width: 200, height: 150)) {
+    check(p.only().viewport == p.down().viewport && p.only().origin == p.picture.origin && p.only().size == p.picture.size && p.picture.minX < 0,
+          "the only pass: into the part that shows, sampled from the whole picture's rect")
+} else { check(false, "the only pass: a plan") }
 
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

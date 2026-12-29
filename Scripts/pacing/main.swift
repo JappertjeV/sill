@@ -14,7 +14,8 @@ import StreamProtocol
 // - the encoder: one frame per 1/fps (every frame "changed", as a busy window), a keyframe when
 //   onKeyframeNeeded asked for one (the next frame carries it, as HEVCEncoder's requestKeyframe
 //   does while frames flow) or when fps × gop frames passed since the last one
-//   (MaxKeyFrameInterval), parameter sets broadcast before every keyframe;
+//   (MaxKeyFrameInterval; a side with KeyframeInterval has its long interval there, and its 4 s while the real
+//   server says a device needs them), parameter sets broadcast before every keyframe;
 // - the catalog's thumbnail pass: every thumbnail again every 6 s.
 // Its one door listens on loopback only (below); StreamServer's own listener, which takes
 // connections on every interface, is never started.
@@ -22,7 +23,7 @@ import StreamProtocol
 // usage: Harness [--port P] [--kf BYTES] [--delta BYTES] [--fps N] [--gop S] [--icons N]
 //                [--icon-bytes B] [--thumbs N] [--thumb-bytes B] [--seconds S] [--log PATH]
 //                [--plain | --home] [--sizes-at T:KF:DELTA,…] [--still-at T:D,…]
-//                [--restart-at T:D,…] [--bitrate B] [--audio] [--pick-after S] [--link WORDS]
+//                [--restart-at T:D,…] [--device-version V] [--bitrate B] [--audio] [--pick-after S] [--link WORDS]
 // --plain: the remote door without TLS; --home: plain TCP served as a home client (run.py's
 // DOOR=Home).
 // --bitrate: the running quality the link's reports speak of (default Pro, 40000000): each change of
@@ -66,7 +67,11 @@ let port = UInt16(value("--port", "0"))!
 let keyBytes = Int(value("--kf", "150000"))!
 let deltaBytes = Int(value("--delta", "8000"))!
 let fps = Int(value("--fps", "60"))!
+#if KEYFRAME_INTERVAL
+let gop = Double(value("--gop", "\(KeyframeInterval.long)"))!
+#else
 let gop = Double(value("--gop", "4"))!
+#endif
 let icons = Int(value("--icons", "119"))!
 let iconBytes = Int(value("--icon-bytes", "6000"))!
 let thumbs = Int(value("--thumbs", "11"))!
@@ -92,6 +97,9 @@ let restarts = pairs("--restart-at")
 let linkBitrate = Int(value("--bitrate", "40000000"))!
 let pickAfter = Double(value("--pick-after", "0"))!
 let withAudio = args.contains("--audio")
+/// The hello a device is served with, as a door's gate reads one: 0.7.1 asks for keyframes, 0.5.1 does not
+/// (KeyframeInterval). With the sound device.py sends its own, and only the first counts.
+let deviceHello = withAudio ? nil : Hello(appVersion: value("--device-version", "0.7.1"), offConsoleView: LockedMac.viewGeneration)
 
 if !logPath.isEmpty { HostLog.shared.configure(keepLines: 0, fileURL: URL(fileURLWithPath: logPath)) }
 
@@ -101,13 +109,24 @@ final class FakeEncoder {
     private var sinceKey = 0
     var kf: Int
     var delta: Int
+    #if KEYFRAME_INTERVAL
+    /// The real rule, as HEVCEncoder.submit follows it, fed by the real server's `keyframesClose`.
+    private var interval = KeyframeInterval()
+    #endif
     init(kf: Int, delta: Int) { self.kf = kf; self.delta = delta }
     /// Network queue (onKeyframeNeeded) or main (connect): the next frame is a keyframe.
     func requestKeyframe() { lock.lock(); forced = true; lock.unlock() }
     /// Capture queue: the next frame's kind and size.
     func next() -> (key: Bool, size: Int) {
+        #if KEYFRAME_INTERVAL
+        let close = server.keyframesClose
+        lock.lock(); defer { lock.unlock() }
+        let own = forced || sinceKey >= Int(Double(fps) * gop)
+        let key = interval.handed(fps: fps, close: close, keyframe: own) || own
+        #else
         lock.lock(); defer { lock.unlock() }
         let key = forced || sinceKey >= Int(Double(fps) * gop)
+        #endif
         if key { forced = false; sinceKey = 0 } else { sinceKey += 1 }
         return (key, key ? kf : delta)
     }
@@ -117,6 +136,9 @@ final class FakeEncoder {
         lock.lock(); defer { lock.unlock() }
         guard forced else { return false }
         forced = false; sinceKey = 0
+        #if KEYFRAME_INTERVAL
+        interval.keyframeCame()
+        #endif
         return true
     }
 }
@@ -230,14 +252,14 @@ door.newConnectionHandler = { c in
     c.stateUpdateHandler = { state in
         switch state {
         case .ready:
-            // `serve` as this side's StreamServer has it: with the hello a TLS door's gate read (none
-            // here) and a home route's peer (none: the harness's door sees no key) since pairing at
+            // `serve` as this side's StreamServer has it: with the hello a TLS door's gate read
+            // (`deviceHello`) and a home route's peer (none: the harness's door sees no key) since pairing at
             // home, without both before it (build.sh defines PACING_SERVE_BEFORE_HOME_PAIRING then).
             if home {
                 #if PACING_SERVE_BEFORE_HOME_PAIRING
                 server.serve(c, route: .home(.loopback))
                 #else
-                server.serve(c, route: .home(.loopback, peer: nil), hello: nil)
+                server.serve(c, route: .home(.loopback, peer: nil), hello: deviceHello)
                 #endif
                 print("Home client connected: \(c.endpoint)")
             } else {
@@ -248,7 +270,7 @@ door.newConnectionHandler = { c in
                 #if PACING_SERVE_BEFORE_HOME_PAIRING
                 server.serve(c, route: route)
                 #else
-                server.serve(c, route: route, hello: nil)
+                server.serve(c, route: route, hello: deviceHello)
                 #endif
                 print("Remote client connected: harness through Tailscale (\(c.endpoint))")
             }

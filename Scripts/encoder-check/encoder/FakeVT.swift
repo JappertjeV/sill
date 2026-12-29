@@ -110,6 +110,8 @@ enum FakeVT {
     /// How long VTCompressionSessionCreate takes (a new session for the slow state is made off every
     /// queue of the encoder's, so this delays only its taking over).
     static var createDelay: Double = 0
+    /// The MaxKeyFrameInterval the last session was given (E8).
+    static var lastKeyInterval = 0
     /// Called on a session's callback queue just before and just after it runs an output handler,
     /// with the session's number (the delivery-order case of E7 holds a handler with `Inject`).
     static var beforeHandler: ((Int) -> Void)?
@@ -265,7 +267,10 @@ func VTCompressionSessionCreate(allocator: CFAllocator?, width: Int32, height: I
     compressionSessionOut.pointee = VTCompressionSession(software: software)
     return noErr
 }
-@discardableResult func VTSessionSetProperty(_ session: VTCompressionSession, key: CFString, value: CFTypeRef?) -> OSStatus { noErr }
+@discardableResult func VTSessionSetProperty(_ session: VTCompressionSession, key: CFString, value: CFTypeRef?) -> OSStatus {
+    if key == kVTCompressionPropertyKey_MaxKeyFrameInterval, let n = value as? Int { FakeVT.lock.run { FakeVT.lastKeyInterval = n } }
+    return noErr
+}
 @discardableResult func VTCompressionSessionPrepareToEncodeFrames(_ session: VTCompressionSession) -> OSStatus { noErr }
 func VTCompressionSessionEncodeFrame(_ session: VTCompressionSession, imageBuffer: CVImageBuffer, presentationTimeStamp: CMTime,
                                      duration: CMTime, frameProperties: CFDictionary?,

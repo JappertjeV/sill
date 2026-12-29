@@ -419,8 +419,9 @@ device keeps working with Macs from the first public build on, or each says why
   one that does not, or an older one, listening, all of them get the silence as packets, as before. An older Mac skips the key.
 - What a device takes of the stream (kind 65, DeviceTakes.swift), once a public build carries it: device → host only to a host
   whose window list says `deviceTakes` 1 or more, whole each time: `{}` everything, as each connection starts, `sound` false no
-  kind 43, `picture` false no kind 1, each until a message leaves it out. A later field that stops something else goes only to a
-  host that says 2. An older device never sends it and gets everything; to an older Mac nothing is said and it sends everything.
+  kind 43, `picture` false no kind 1, each until a message leaves it out. To a host that says 2 also `thumbnails` false while the
+  device's window strip is out of sight: the Mac takes no thumbnails (kind 3) while every connected device says so, and one that
+  leaves the key out counts as showing it. A later field that stops something else goes only to a host that says 3. An older device never sends it and gets everything; to an older Mac nothing is said and it sends everything.
 - The post-quantum identity (kind 66 `identityProof`, QuantumIdentity.swift, docs/post-quantum-plan.md, step 3), once a public build
   carries it: the hello's and the window list's `pqIdentity`, 1 from a side that proves an ML-DSA-65 key on each connection and reads
   the other's proof, 0 from one whose system has no ML-DSA (before macOS 26 and iOS 26), left out by every build before. Kind 66, both

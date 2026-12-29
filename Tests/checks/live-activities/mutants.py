@@ -104,7 +104,7 @@ MUTANTS = [
     ("R: the Mac's sound not looked at with the card", K, "            client.liveSoundChanged()\n", ""),
     ("R: the Mac's sound never played on", A, "        sound.setInCall(on)\n", ""),
     ("R: the Mac never asked for it", A, "        sound.setInCall(on)\n        updateTakes()\n", "        sound.setInCall(on)\n"),
-    ("R: the Mac told that nobody hears it", C, "left: leftSill, inCall: liveSound, trackpadOnly: trackpadOnly)", "left: leftSill, trackpadOnly: trackpadOnly)"),
+    ("R: the Mac told that nobody hears it", C, "left: leftSill, inCall: liveSound, thumbnails", "left: leftSill, thumbnails"),
     ("R: the Mac's sound silent in the call", S, "pip: pictureInPicture, inCall: inCall)", "pip: pictureInPicture)"),
     ("R: the Mac's sound goes on with no microphone", A, "LiveActivities.hearsMac(microphone: liveMicrophone, goesOn: LiveActivityKeeper.shared.goesOn(self))", "connected"),
     ("R: iOS's own switch not told", H, "                if !liveKeeper.allowed {\n", "                if false {\n"),

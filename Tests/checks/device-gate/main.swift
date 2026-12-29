@@ -6,8 +6,8 @@ func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) {
     checks += 1
     if !ok { failures += 1; print("FAIL (line \(line)): \(what())") }
 }
-func h(_ v: String?, _ device: String? = nil, build: String? = nil, protocol p: Int? = nil) -> Hello {
-    Hello(appVersion: v, build: build, protocol: p, device: device)
+func h(_ v: String?, _ device: String? = nil, build: String? = nil, protocol p: Int? = nil, view: Int? = nil) -> Hello {
+    Hello(appVersion: v, build: build, protocol: p, device: device, offConsoleView: view)
 }
 let zero = SillVersion.zero, f12 = SillVersion("1.2")!, f01 = SillVersion("0.1")!
 
@@ -72,5 +72,13 @@ check(DeviceGate.helloLine(h(String(repeating: "9", count: 100), "iPad"), endpoi
 check(!DeviceGate.slows(refusedInWindow: 0) && !DeviceGate.slows(refusedInWindow: 4), "the first five at once")
 check(DeviceGate.slows(refusedInWindow: 5) && DeviceGate.slows(refusedInWindow: 50), "the sixth on slowed")
 check(DeviceGate.firstMessageDeadline == 2 && DeviceGate.loopDelay == 2 && DeviceGate.loopWindow == 60, "the constants")
+// Who asks for a keyframe whenever its picture stops (kind 44 from 0.6.0, whose picture also goes, unasked, while another user
+// is on the Mac's screen): the others need the encoder's own.
+check(DeviceGate.asksForKeyframes(h("0.6.1", view: 1)) && DeviceGate.asksForKeyframes(h("0.7.1", view: 1)), "0.6.1 and later ask for a keyframe")
+check(!DeviceGate.asksForKeyframes(h("0.6.1")), "a 0.6.1 of TestFlight from before the off-console view does not every time")
+check(!DeviceGate.asksForKeyframes(h("0.6.0", view: 1)) && !DeviceGate.asksForKeyframes(h("0.6")), "0.6.0 does not every time")
+check(!DeviceGate.asksForKeyframes(h("0.5.1")) && !DeviceGate.asksForKeyframes(h("0.5")), "0.5 and 0.5.1, live on the App Store, do not")
+check(!DeviceGate.asksForKeyframes(nil) && !DeviceGate.asksForKeyframes(h(nil)) && !DeviceGate.asksForKeyframes(h("x")),
+      "no hello, no version or one that does not parse: taken as one that does not")
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

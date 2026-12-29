@@ -21,12 +21,15 @@ import UIKit
 /// the rule, FramePace.ask, the default), `askN` (asked for N instead, 120 for its fastest) or `none` (as before 2026-12-22);
 /// `hand` (the person's hand at it for a moment every 1.8 s, as FrameClock.used hears it: the screen at its
 /// full rate then); `3` (three drawables for the renderer instead of two); `stamped` (each frame carries when it arrived, for iOS's own count of its delay).
+/// `pip` (with `own`: Picture in Picture offered, so iOS's layer is given the renderer's decoded pictures under it) and `twice`
+/// (the same as before 2026-12-27: that layer decodes the stream a second time); each second's console line says who decoded what.
 /// `touch` and `touch/none` wait for a finger dragged over the screen, and count how often UIKit hands its moves over.
 /// Cases are separated by commas; `duo` and `pad` are the sets for the two (`sets`), `touches` the finger's alone.
 /// `-SillFrameTestSeconds N` a case (4). DEBUG builds only.
 enum FrameTest {
     struct Case: Equatable {
         var width: Int, height: Int, fps: Int
+        var pip = false, twice = false
         var own = false, asks = true, stamped = false, even = false, wifi = false, bare = false, look = false
         /// The hand at it now and then; the rate asked for, 0: by the rule.
         var hand = false, ask = 0
@@ -44,6 +47,7 @@ enum FrameTest {
         var name: String {
             if touch { return "A finger's moves" + (asks ? ", screen asked" : ", not asked") }
             return "\(width)×\(height) at \(fps), " + (own ? "Sill's renderer" + (drawables == 2 ? "" : ", \(drawables) drawables") : "iOS's layer")
+                + (pip ? ", Picture in Picture offered" + (twice ? ", decoded twice" : "") : "")
                 + (stamped ? ", stamped" : "") + (bare ? ", no times" : "") + (wifi ? ", as over Wi-Fi" : "") + (even ? ", even" : "") + (lead > 0 ? ", lead \(lead)" : "")
                 + (look ? ", looked at" : "") + (hand ? ", a hand now and then" : "")
                 + (asks ? ", screen asked" + (ask > 0 ? " for \(ask)" : "") : ", not asked")
@@ -68,6 +72,9 @@ enum FrameTest {
         // hand's full rate in between; 120; then 80 as the rule has it (an iPhone's own step), without Even Motion, and on 120, the hand's.
         "rates": ["60/wifi/even/ask120", "60/wifi", "60/wifi/even", "60/wifi/even/hand", "75/wifi/even", "75/wifi/even/ask80", "75/wifi/even/ask75",
                   "30/wifi/even", "30/wifi/even/hand", "120/wifi/even", "80/wifi/even", "80/wifi", "80/wifi/even/ask120"].map { "2804x1700@" + $0 }.joined(separator: ","),
+        // Picture Smoothing with Picture in Picture offered (docs/steps/2026-12-27-perf-pip-no-double-decode.md): decoded twice, as
+        // before, then once, and with nothing offered.
+        "pip": ["twice", "pip", "own"].map { "2804x1700@120/3/" + $0 }.joined(separator: ","),
         "touches": "touch/none,touch",
     ]
 
@@ -87,6 +94,8 @@ enum FrameTest {
                 switch w {
                 case "own": c.own = true
                 case "ios": c.own = false
+                case "pip": c.own = true; c.pip = true
+                case "twice": c.own = true; c.pip = true; c.twice = true
                 case "none": c.asks = false
                 case "ask": c.asks = true
                 case "hand": c.hand = true
@@ -242,7 +251,7 @@ final class FrameTestRun: ObservableObject {
         let view = HEVCDisplayView(frame: stage.bounds)
         view.renderQueue = queue
         stage.addSubview(view)
-        defer { view.clear(); view.removeFromSuperview() }
+        defer { queue.sync { view.clear() }; view.removeFromSuperview() }
         if c.ask > 0 { view.clock.askRate = c.ask }
         view.clock.follow(view.window?.windowScene, stream: c.fps, counting: true, asks: c.asks)
         // The hand's: 0.3 s of it, 1.5 s without.
@@ -267,7 +276,7 @@ final class FrameTestRun: ObservableObject {
         let own = renderer
         queue.sync {
             view.apply(loop.sets)
-            if own != nil { view.useRoute(system: false, own: own) }
+            if own != nil { view.useRoute(system: c.twice ? .stream : c.pip ? .decoded : .nothing, own: own) }
         }
         try? await Task.sleep(for: .milliseconds(200))        // the picture's size reached the view (`apply`'s hop)
         view.layoutIfNeeded()
@@ -280,12 +289,12 @@ final class FrameTestRun: ObservableObject {
         for n in 0...FrameTest.seconds {
             let opened = CACurrentMediaTime()
             try? await Task.sleep(for: .seconds(1))
-            let second = queue.sync { view.clock.close(elapsed: CACurrentMediaTime() - opened) }
+            let (second, fed) = queue.sync { (view.clock.close(elapsed: CACurrentMediaTime() - opened), view.takeFed()) }
             var layer: LayerCount?
             if !c.own { layer = await LayerCount.read(view) }
             if n == 0 { first = layer; looker?.start() } else { seconds.append(second) }
             before = layer
-            print("frametest:   \(n == 0 ? "(warming up) " : "")\(second.line)")
+            print("frametest:   \(n == 0 ? "(warming up) " : "")\(second.line); \(fed.line)")
         }
         let late = feeder.stop()
         var text = Self.summary(seconds, fps: c.fps)

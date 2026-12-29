@@ -108,6 +108,11 @@ final class StreamServer {
         /// next one goes out whatever its queue holds, and no client's skipped frames count against
         /// its link meanwhile (LinkJudge: that wait is the connect or a restart, not the link).
         var awaitingFirstKeyframe = true
+        /// For the encoder's own keyframes (KeyframeInterval): whether it asks for one whenever it needs it (its hello), whether
+        /// it says it records the stream (ClientStats.recording), and this stream's first ones.
+        var asksForKeyframes = false
+        var records = false
+        var keyframeStart = KeyframeInterval.Start()
         /// Remote clients: a frame was dropped for it and a keyframe should be asked for, when
         /// `remoteKeyframeDue` (at most every 2 s across all remote clients, later beside a home one).
         var keyframeWanted = false
@@ -368,6 +373,10 @@ final class StreamServer {
     /// that changes. Called on the network queue.
     var onAudioHeardChanged: ((Bool) -> Void)?
     private var audioHeard = true
+    /// Whether any connected device shows its window strip now (ThumbnailPolicy.wanted), whenever that changes: the catalog
+    /// takes no thumbnails while none does. Called on the network queue.
+    var onThumbnailsShownChanged: ((Bool) -> Void)?
+    private var thumbnailsShown = true
     /// The current epoch's format message, for a device whose first packet of the epoch is next. On
     /// `queue`.
     private var audioFormat: (epoch: Int, data: Data)?
@@ -1537,6 +1546,7 @@ final class StreamServer {
         // Another device's picture comes before a test.
         if test.owner != nil { endTest(told: .streaming) }
         updatePictureRests()
+        updateThumbnailsShown()
         onClientCountChanged?(clients.count, Set(clients.filter { $0.value.takes.isTrackpadOnly }.keys))
         directDevicesChanged()
         updateTicking()
@@ -1814,6 +1824,7 @@ final class StreamServer {
         let name = SafeText.label(hello.device ?? "")
         if client.device == nil, !name.isEmpty { client.device = name }
         print(DeviceGate.helloLine(hello, endpoint: "\(c.endpoint)"))
+        client.asksForKeyframes = DeviceGate.asksForKeyframes(hello)
         // The Mac's sound goes only to a device that said it plays a codec this host makes.
         client.audioCodec = AudioCodec.choose(offered: hello.audio)
         client.soundRests = (hello.soundRests ?? 0) >= AudioRest.generation
@@ -2025,6 +2036,7 @@ final class StreamServer {
         updateTicking()
         updateSweep()
         updatePictureRests()
+        updateThumbnailsShown()
         if client.audioCodec != nil { updateAudioListeners() }
         if client.statsOn { statsSubscribersChanged() }
         if test.owner == id { endTest(told: nil) }
@@ -2039,6 +2051,7 @@ final class StreamServer {
             for client in clients.values {
                 client.needsKeyframe = true
                 client.awaitingFirstKeyframe = true
+                client.keyframeStart = KeyframeInterval.Start()
                 client.kept = nil
                 client.catalog.pictureDue(now: ProcessInfo.processInfo.systemUptime)
             }
@@ -2497,6 +2510,7 @@ final class StreamServer {
                     self.lastInputAt = Date().timeIntervalSince1970
                     if self.tickTimer == nil { self.updateTicking() }
                 }
+                if header.kind == .keyframeRequest { self.keyframeAskedAt = ProcessInfo.processInfo.systemUptime }
                 if header.kind == .ping {
                     // Echo straight back from the network queue: the round trip should measure the
                     // network and nothing else.
@@ -2512,6 +2526,7 @@ final class StreamServer {
                         // its raw text (a newline would forge a log line).
                         let name = SafeText.label(stats.device)
                         client.device = name.isEmpty ? nil : name
+                        client.records = stats.recording == true
                         client.worstFrameAgeSincePrint = max(client.worstFrameAgeSincePrint, stats.frameAgeMaxMs ?? -1)
                         client.worstRttSincePrint = max(client.worstRttSincePrint, stats.rttMaxMs ?? -1)
                         // The device's own count, added without overflow (ClientStats.lateSince): two
@@ -2627,6 +2642,19 @@ final class StreamServer {
             saysTakes(client, client.takes.takesSound ? "takes the sound again" : "takes no sound for now")
         }
         updateAudioListeners()
+        if client.takes.takesThumbnails != before.takesThumbnails {
+            saysTakes(client, client.takes.takesThumbnails ? "shows its window strip again" : "shows no window strip for now")
+            updateThumbnailsShown()
+        }
+    }
+
+    /// On `queue`: `onThumbnailsShownChanged`, when it changed.
+    private func updateThumbnailsShown() {
+        let now = ThumbnailPolicy.wanted(by: clients.values.map(\.takes))
+        guard now != thumbnailsShown else { return }
+        thumbnailsShown = now
+        print(now ? "Window thumbnails: taken again, a device shows its strip." : "Window thumbnails: none taken, no device shows its strip.")
+        onThumbnailsShownChanged?(now)
     }
 
     /// On `queue`: `client` takes no picture from now on, or takes it again (its person left Sill, or is back). While it
@@ -2666,6 +2694,22 @@ final class StreamServer {
     private let restLock = NSLock()
     private var rests = false
     var pictureRests: Bool { restLock.withLock { rests } }
+
+    /// Whether a device that takes the picture needs keyframes close together (KeyframeInterval). Looked at after each
+    /// frame is paced, which is when a need begins or ends; read from the encoder's queue, written on `queue`.
+    private var close = false
+    /// When a device last asked for a keyframe (uptime), on any connection. On `queue`.
+    private var keyframeAskedAt: TimeInterval?
+    var keyframesClose: Bool { restLock.withLock { close } }
+    private func updateKeyframesClose() {
+        let uptime = ProcessInfo.processInfo.systemUptime
+        let devices = clients.values.filter { $0.connection.state == .ready && !$0.evicted && $0.takes.takesPicture }.map {
+            KeyframeInterval.Device(waits: $0.needsKeyframe, records: $0.records, asks: $0.asksForKeyframes,
+                                    settled: $0.keyframeStart.settled)
+        }
+        let now = KeyframeInterval.needsClose(devices, askedAgo: keyframeAskedAt.map { uptime - $0 })
+        restLock.withLock { close = now }
+    }
     private func updatePictureRests() {
         let now = !clients.isEmpty && !clients.values.contains { $0.takes.takesPicture }
         restLock.withLock { rests = now }
@@ -2824,6 +2868,7 @@ final class StreamServer {
                     homeKeyframeRequests.recordRequest(now: uptime)
                     wantKeyframe = true
                 }
+                if message.kind == .frame { updateKeyframesClose() }
                 if wantKeyframe { onKeyframeNeeded?() }
             }
             for (id, client) in clients where client.connection.state == .ready && !client.evicted && (only == nil || only == id) {
@@ -3203,14 +3248,14 @@ final class StreamServer {
     /// When the last keyframe went out, of any kind (the encoder's own, or one asked for).
     private var lastKeyframeAt: TimeInterval = 0
     static let remoteKeyframeSpacing: TimeInterval = 2
-    /// The encoder's own keyframe interval: HEVCEncoder's `fps * 4` frames.
+    /// The encoder's interval while a device needs keyframes close (KeyframeInterval.close).
     static let remoteKeyframeSpacingBesideHome: TimeInterval = 4
 
     /// Whether a keyframe may be asked for on a remote client's behalf now: alone, 2 s after the
     /// last such request. It is encoded once and goes to every client, though, so while a home
     /// client is connected the request also waits until 4 s have passed since the last keyframe of
-    /// any kind. The encoder's own is due by then, so a slow remote link gives a device on the LAN
-    /// no more keyframes than the encoder's interval would, where each one showed as a 50–100 ms
+    /// any kind. While a device waits the encoder's own comes that often anyway (KeyframeInterval), so a slow
+    /// remote link gives a device on the LAN no more keyframes than one every 4 s, where each one showed as a 50–100 ms
     /// hitch (the trackpad stutter's cause 2); it only brings one forward when frames come slower
     /// than the stream's rate. The remote device waits longer after a drop in exchange. On `queue`.
     private func remoteKeyframeDue(_ now: TimeInterval) -> Bool {
@@ -3452,6 +3497,7 @@ final class StreamServer {
         }
         if isFrame {
             client.inflightFrames += 1
+            if isKeyframe { client.keyframeStart.keyframeSent(now: ProcessInfo.processInfo.systemUptime) }
             if client.oldestUnackedFrameAt == nil { client.oldestUnackedFrameAt = now }
             lastFrameAt = ProcessInfo.processInfo.systemUptime
             client.frameTimes.handed(at: ProcessInfo.processInfo.systemUptime, keyframe: isKeyframe)

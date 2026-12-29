@@ -207,12 +207,15 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   following a device's keyboard (#482, `InputEvent.inputSource`): the window list's
   `inputSource` from which a Mac takes it (`generation` 1, `macTakes`) and what a language
   tag may be on the wire (`tag`); pure, checked by `Tests/checks/protocol`. `DeviceTakes.swift` — what a device takes of the stream now (kind 65: no
-  sound, no picture, or everything; Trackpad Only, and at rest); pure, `Tests/checks/compatibility`.
+  sound, no picture, no window thumbnails, or everything; Trackpad Only, and at rest); pure, `Tests/checks/compatibility`.
   `TrackpadOnly.swift` — a device that is only the Mac's trackpad and keyboard (#551): the generation a host and a
   hello say, and `TrackpadShortcut`, the Mac's shortcuts for its deck. `TrackpadBluetooth.swift` — the Bluetooth input
   trial (kind 68): its control message, the sealed frames, the device's `Queue`, the Mac's `Receiver` and `Gate` (whose
   writes it takes); pure, `Tests/checks/trackpad-bluetooth`. `Widgets.swift` — the laptop widgets (kind 69): the
-  commands and the state, the kinds a device asks for; pure, `Tests/checks/widgets`. `Audio.swift` — the Mac's sound
+  commands and the state, the kinds a device asks for; pure, `Tests/checks/widgets`. `ThumbnailPolicy.swift` — whether anyone
+  sees the window strip, on the Mac and on a device, and the bytes a device keeps of its thumbnails; pure, checked by
+  `Tests/checks/thumbnail-demand`.
+  `Audio.swift` — the Mac's sound
   (kind 43, host → device; 29 to 31 and 33 to 42 are PR #66's):
   `AudioMessage`, type 1 a JSON `AudioFormat` (codec, rate, channels, packet
   size, priming, bitrate, epoch, cookie, what it is of), type 2 binary
@@ -530,7 +533,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the slow state a new one), `HEVCLevel` (the 60,000 frames a second a hardware session is told to expect, since
   the engine goes slow after three seconds' worth of frames at the rate it is told, and the tier and level put back
   into the VPS and SPS, which that rate changes; docs/steps/2026-12-22-encoder-second-place.md; pure,
-  `Tests/checks/hevc-level`), `EncoderSlowState` (when a session is slow: 25 ms a frame, or longer than the capture's
+  `Tests/checks/hevc-level`), `KeyframeInterval` (when the encoder makes a keyframe nobody asked for: every 30 s of
+  frames, and every 4 s while a device waits for one, asked for one just now, records, cannot ask or is at its stream's start, which
+  StreamServer's `keyframesClose` says; docs/steps/2026-12-27-perf-home-keyframe-interval.md; pure,
+  `Tests/checks/keyframe-interval`, and the model in `Tests/checks/home-pacing`), `EncoderSlowState` (when a session is slow: 25 ms a frame, or longer than the capture's
   own interval while at most nine tenths of the captured frames come back; and whether the
   new session ran faster; pure, `Tests/checks/encoder-slowstate`),
   `EncoderSecondPlace` (which sessions may hold a second frame inside, and why; pure, compiled into
@@ -2541,10 +2547,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Desktop is never scaled by a hair; the stream view's frame, the pointer sprite and every touch ask it; pure,
   `Tests/checks/picture-fit`; pbxproj A7F1/F7F1),
   `PictureSmoothing` (Picture Smoothing, issue #106 on addhumal's #107: This iPad's five levels, Automatic the
-  system's layer and the default; which layer is fed the frames, `route`, with Picture in Picture; where the renderer
-  draws, `plan`, with pinch zoom; what becomes of a frame once iOS took the renderer's decoder, `feed`, a new one starting
+  system's layer and the default; which layer is fed the frames, `route`, one decoder whatever Picture in Picture does,
+  the renderer's pictures shared with the system's layer while it is offered (`Sharing`, `bridges`); where the renderer
+  draws, `plan`, with pinch zoom, and in one pass or two, `passes`; what becomes of a frame once iOS took the renderer's decoder, `feed`, a new one starting
   at a keyframe alone; the filters' kernels and the reference resampler; pure, `Tests/checks/picture-smoothing`;
-  pbxproj AB21/FB21), `StreamShader` (the renderer's two-pass Metal shader as text, held to the reference on the GPU by
+  pbxproj AB21/FB21), `StreamShader` (the renderer's Metal shader as text, one pass or two, from the decoder's own 4:2:0, held to the reference on the GPU by
   the same check; AB22/FB22) and `MetalStreamRenderer` (every level but Automatic: VideoToolbox's decode off the network
   queue, the newest frame drawn on its own queue, two drawables, a `CAMetalLayer` over the system's; AB23/FB23),
   `HDRPicture` (HDR: the curve a stream's format says, an ordinary picture of an HDR frame for a tile, and what light a frame holds),
@@ -2560,7 +2567,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   that failed, could not decode a frame or needs a flush to decode again, at each
   frame, at its notifications and when the window becomes active, and says so,
   `onNeedsKeyframe`, then `onPictureBack`, both, back first, for a keyframe the
-  flush throws away; DEBUG `-SillLayerFail` and `-SillKeyframeLost`),
+  flush throws away; DEBUG `-SillLayerFail` and `-SillKeyframeLost`; the renderer's decoded pictures put on the
+  layer while Picture in Picture is offered and until it decodes for itself, `shareDecoded`, and who decoded what,
+  `takeFed`; run whole by `Tests/checks/picture-feed`),
   `KeyframeRecovery` (when the device asks the Mac for a keyframe, kind 44,
   after its picture was interrupted: one ask per interruption while its keyframe
   is due, again when none came within `answerWait`, max(4 s, 4 round trips);

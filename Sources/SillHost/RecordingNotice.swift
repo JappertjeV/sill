@@ -5,8 +5,8 @@ import Foundation
 /// reports (`ClientStats.recording`, kind 12, once a second). The menu's words are StatusText's, from
 /// `HostStatusSnapshot.Device.recording`.
 ///
-/// A courtesy, never a control: the field is display only, so the host acts on nothing it says, keeps
-/// nothing past the connection, and never refuses or changes a stream for it. A device that wants to
+/// A courtesy, never a control: the host shows the field, keeps the encoder's keyframes close
+/// while it is there (KeyframeInterval), keeps nothing past the connection, and never refuses a stream for it. A device that wants to
 /// record without saying so can (iOS's own screen recording, a camera, a modified build); Sill's builds
 /// always say so. The log is kept from a device that flips the field: at most one line per connection
 /// every `lineSpacing`, the changes in between counted in the next line. Pure: Tests/checks/recording-notice.

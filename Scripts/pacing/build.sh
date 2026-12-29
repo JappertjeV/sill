@@ -52,6 +52,9 @@ host_files+=(LostInput)
 host_files+=(DevicePace)
 # When silence rests (AudioPipeline and StreamServer, 2026-12-23) is AudioQuiet's; a side before it lacks the file.
 host_files+=(AudioQuiet)
+# How often the encoder makes a keyframe nobody asked for is KeyframeInterval's (issue #4 of JappertjeV/sill, 2026-12-27);
+# main.swift's fake encoder follows it under KEYFRAME_INTERVAL, and a side before it makes one every 4 s.
+host_files+=(KeyframeInterval)
 # How long a sound start is waited for (AudioPipeline's AudioStart, #706) is AnswerWithin's.
 host_files+=(AnswerWithin)
 # A test host's made-up weak link (StreamServer.weakLink, 2026-12-28) is TestLink's; a side before it lacks the file.
@@ -122,6 +125,9 @@ side() {
     fi
     if grep -q 'var onClientLinkChanged' "$pkg/Sources/Harness/StreamServer.swift"; then
         defines="${defines:+$defines, }.define(\"LINK_JUDGE\")"
+    fi
+    if [ -f "$pkg/Sources/Harness/KeyframeInterval.swift" ]; then
+        defines="${defines:+$defines, }.define(\"KEYFRAME_INTERVAL\")"
     fi
     if grep -q 'var weakLink: TestLinkShape' "$pkg/Sources/Harness/StreamServer.swift"; then
         defines="${defines:+$defines, }.define(\"TEST_LINK\")"

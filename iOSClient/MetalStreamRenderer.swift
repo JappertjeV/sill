@@ -6,10 +6,10 @@ import CoreVideo
 import VideoToolbox
 
 /// Picture Smoothing's renderer, for every level but Automatic (PictureSmoothing; addhumal's #107): the stream
-/// decoded here with VideoToolbox, to BGRA, and each frame drawn with Metal, scaled by the level's filter in two
-/// passes (StreamShader: across into an intermediate texture, then down into the drawable), where
-/// `PictureSmoothing.plan` says (the picture's rect, and with the picture zoomed only the part that shows, at its
-/// zoomed size). Nil from `init` when this device has no Metal or the shader does not build: the system's layer
+/// decoded here with VideoToolbox, to its own 4:2:0 (`makeSession`), and each frame drawn with Metal, scaled by the level's filter in one
+/// pass where that draws the same (`PictureSmoothing.passes`), else two (StreamShader: across into an intermediate
+/// texture, then down into the drawable), where `PictureSmoothing.plan` says (the picture's rect, and with the
+/// picture zoomed only the part that shows, at its zoomed size). Nil from `init` when this device has no Metal or the shader does not build: the system's layer
 /// draws then, as before.
 ///
 /// Threads (latency beats quality): `decode`, `setFormat`, `blank` and `clear` run on the stream's queue (the
@@ -34,6 +34,7 @@ final class MetalStreamRenderer {
     private let commands: MTLCommandQueue
     private let toIntermediate: MTLRenderPipelineState
     private let toDrawable: MTLRenderPipelineState
+    private let straight: MTLRenderPipelineState
     private let textures: CVMetalTextureCache
     private let device: MTLDevice
     private let drawQueue = DispatchQueue(label: "sill.smoothing.draw", qos: .userInteractive)
@@ -61,10 +62,14 @@ final class MetalStreamRenderer {
     /// A frame of this stream did not decode, and that was said: once a stream, not every frame.
     private var decodeFailureSaid = false
     private var colorSpaceSet = false
+    /// Frames this decoder has and has not handed back.
+    private var underway = 0
     /// `onFirstDraw` is owed at the next frame drawn (not at black).
     private var firstDrawOwed = false
     // On `drawQueue` only:
     private var intermediate: MTLTexture?
+    /// How the last frame was drawn, printed when it changes (`draw`).
+    private var passesSaid: PictureSmoothing.Passes?
 
     init?(filter: PictureSmoothing.Filter) {
         guard let device = MTLCreateSystemDefaultDevice(), let commands = device.makeCommandQueue() else {
@@ -73,15 +78,16 @@ final class MetalStreamRenderer {
         }
         do {
             let library = try device.makeLibrary(source: StreamShader.source, options: nil)
-            func pipeline(_ format: MTLPixelFormat) throws -> MTLRenderPipelineState {
+            func pipeline(_ format: MTLPixelFormat, _ fragment: String = StreamShader.fragment, planar: Bool) throws -> MTLRenderPipelineState {
                 let d = MTLRenderPipelineDescriptor()
                 d.vertexFunction = library.makeFunction(name: StreamShader.vertex)
-                d.fragmentFunction = library.makeFunction(name: StreamShader.fragment)
+                d.fragmentFunction = try StreamShader.function(fragment, in: library, planar: planar)
                 d.colorAttachments[0].pixelFormat = format
                 return try device.makeRenderPipelineState(descriptor: d)
             }
-            toIntermediate = try pipeline(.rgba16Float)      // ringing kept between the passes
-            toDrawable = try pipeline(.bgra8Unorm)
+            toIntermediate = try pipeline(.rgba16Float, planar: true)      // ringing kept between the passes
+            toDrawable = try pipeline(.bgra8Unorm, planar: false)
+            straight = try pipeline(.bgra8Unorm, StreamShader.only, planar: true)
         } catch {
             print("smoothing: the shader did not build: \(error)")
             return nil
@@ -161,6 +167,7 @@ final class MetalStreamRenderer {
         session = made
         self.format = format
         generation += 1
+        underway = 0
         broken = false
         decodeFailureSaid = false
         colorSpaceSet = false
@@ -176,6 +183,7 @@ final class MetalStreamRenderer {
     func blank() {
         lock.lock()
         generation += 1         // a frame still decoding is from before the lock: never shown
+        underway = 0
         last = nil
         pending = nil
         held = []
@@ -183,13 +191,15 @@ final class MetalStreamRenderer {
         drawBlack()
     }
 
-    /// The session ended, or this renderer no longer gets the frames: no decoder, no frame, black.
-    func clear() {
+    /// The session ended, or this renderer no longer gets the frames: no decoder, no frame, black. `black` false: its layer is
+    /// off the screen already, and Sill perhaps in the background (Picture in Picture), where iOS refuses the GPU.
+    func clear(black: Bool = true) {
         lock.lock()
         let old = session
         session = nil
         format = nil
         generation += 1
+        underway = 0
         broken = false
         decodeFailureSaid = false
         last = nil
@@ -197,7 +207,7 @@ final class MetalStreamRenderer {
         held = []
         lock.unlock()
         if let old { VTDecompressionSessionInvalidate(old) }
-        drawBlack()
+        if black { drawBlack() }
     }
 
     /// One frame of the stream, which arrived at `arrived`, handed to the decoder; drawn when it is decoded (`decoded`). Never waits for
@@ -205,7 +215,9 @@ final class MetalStreamRenderer {
     /// made again here, at the next keyframe and no other frame: the one the Mac sends for the ask. What became of the
     /// frame, for the display view (PictureSmoothing.feed).
     /// `at`: when to draw it, half a refresh before the one it is for, on the media clock (nil, or past: as soon as it is decoded).
-    func decode(_ sample: CMSampleBuffer, isKeyframe: Bool, arrived: Double, at: Double? = nil) -> PictureSmoothing.Feed {
+    /// `draws` false: decoded for the system's layer alone (`newestDecoded`), never drawn: Sill may be in the background, where
+    /// iOS refuses the GPU.
+    func decode(_ sample: CMSampleBuffer, isKeyframe: Bool, arrived: Double, at: Double? = nil, draws: Bool = true) -> PictureSmoothing.Feed {
         lock.lock()
         var current = session
         let fmt = format
@@ -216,19 +228,38 @@ final class MetalStreamRenderer {
         if feed == .restart, let fmt {
             if let current { VTDecompressionSessionInvalidate(current) }
             current = Self.makeSession(fmt)
-            lock.lock(); session = current; generation += 1; broken = false; last = nil; lock.unlock()
+            lock.lock(); session = current; generation += 1; underway = 0; broken = false; last = nil; lock.unlock()
         }
-        lock.lock(); let gen = generation; lock.unlock()
+        lock.lock(); let gen = generation; if current != nil { underway += 1 }; lock.unlock()
         guard let current else { markBroken(nil, generation: gen); return .wait }
         let status = VTDecompressionSessionDecodeFrame(current, sampleBuffer: sample,
                                                        flags: [._EnableAsynchronousDecompression, ._1xRealTimePlayback],
                                                        infoFlagsOut: nil) { [weak self] status, _, image, _, _ in
-            self?.decoded(status: status, image: image, generation: gen, arrived: arrived, at: at)
+            self?.decoded(status: status, image: image, isKeyframe: isKeyframe, generation: gen, arrived: arrived, at: at, draws: draws)
         }
         // A new decoder gone at once: the picture is not back.
-        if PictureSmoothing.sessionBroken(status) { markBroken(status, generation: gen); return .wait }
+        // And a frame refused at once is never handed back (VideoToolbox's word); a refused keyframe leaves nothing for the
+        // frames after it to build on, so the next one is asked for too.
+        if status != noErr { handedBack(generation: gen) }
+        if PictureSmoothing.sessionBroken(status) || (status != noErr && isKeyframe) { markBroken(status, generation: gen); return .wait }
         if status != noErr { sayDecodeFailure(status) }
         return feed
+    }
+
+    /// The newest frame decoded, drawn or not yet, for the system's layer (PictureSmoothing.SystemFeed.decoded), in whatever
+    /// format the decoder gives; nil after `blank`, `clear` and a new format, until the next one. `decoding`: a newer one is
+    /// on its way (the two read together, or the last frame could come between). Any thread.
+    var newestDecoded: (image: CVPixelBuffer?, decoding: Bool) {
+        lock.lock(); defer { lock.unlock() }
+        return (held.last?.image ?? pending?.image ?? last, underway > 0)
+    }
+
+    /// The decoder is gone and no keyframe has started a new one since. Any thread.
+    var isBroken: Bool { lock.lock(); defer { lock.unlock() }; return broken }
+
+    /// The decoder is through with a frame that gave no picture. Any thread.
+    private func handedBack(generation gen: Int) {
+        lock.lock(); if gen == generation, underway > 0 { underway -= 1 }; lock.unlock()
     }
 
     /// The decoder is gone (iOS invalidates a hardware decoder in the background; nil: none could be made): made again at
@@ -239,12 +270,15 @@ final class MetalStreamRenderer {
         if first { broken = true }
         lock.unlock()
         guard first else { return }
-        print("smoothing: " + (status.map { "the decoder was invalidated (\($0))" } ?? "no decoder") + "; made again at the next keyframe, asking for one")
+        print("smoothing: " + (status.map { "the decoder was invalidated or refused a keyframe (\($0))" } ?? "no decoder") + "; made again at the next keyframe, asking for one")
         onNeedsKeyframe?()
     }
 
+    /// Decodes to 8-bit 4:2:0 in the stream's own range, as the decoder makes it: 1.5 bytes a pixel, where BGRA was 4 and a
+    /// conversion of every frame. StreamShader makes RGB of it (`StreamShader.Colour`).
     fileprivate static func makeSession(_ format: CMVideoFormatDescription) -> VTDecompressionSession? {
-        let attributes: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA,
+        let attributes: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: [kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
+                                                                               kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange],
                                            kCVPixelBufferMetalCompatibilityKey: true]
         var made: VTDecompressionSession?
         let status = VTDecompressionSessionCreate(allocator: nil, formatDescription: format, decoderSpecification: nil,
@@ -262,9 +296,11 @@ final class MetalStreamRenderer {
     // MARK: Decoded, and drawn
 
     /// VideoToolbox's thread: a frame decoded (or not).
-    private func decoded(status: OSStatus, image: CVImageBuffer?, generation gen: Int, arrived: Double, at: Double?) {
+    private func decoded(status: OSStatus, image: CVImageBuffer?, isKeyframe: Bool, generation gen: Int, arrived: Double, at: Double?, draws: Bool) {
         guard status == noErr, let image else {
-            if PictureSmoothing.sessionBroken(status) { markBroken(status, generation: gen) }
+            handedBack(generation: gen)
+            // A keyframe taken and then found bad: said to be back already, and a still window sends no other unasked.
+            if PictureSmoothing.sessionBroken(status) || (isKeyframe && status != noErr) { markBroken(status, generation: gen) }
             else if status != noErr { sayDecodeFailure(status) }
             return
         }
@@ -273,6 +309,8 @@ final class MetalStreamRenderer {
         #endif
         lock.lock()
         guard gen == generation else { lock.unlock(); return }
+        if underway > 0 { underway -= 1 }       // with its picture, under one lock (`newestDecoded`)
+        guard draws else { last = image; pending = nil; held = []; lock.unlock(); return }
         let now = CACurrentMediaTime()
         if let at, at > now + Self.soon {
             held.append((image, arrived, at))
@@ -359,26 +397,41 @@ final class MetalStreamRenderer {
         }
     }
 
-    /// One frame, on `drawQueue`: across into the intermediate texture, then down into the drawable, where
-    /// `plan` says; black around it. False when there was nothing to draw it with or into.
+    /// One frame, on `drawQueue`: straight into the drawable, or across into the intermediate texture and then down
+    /// into the drawable (`PictureSmoothing.passes`), where `plan` says; black around it. False when there was nothing
+    /// to draw it with or into.
     private func draw(_ image: CVPixelBuffer, filter: PictureSmoothing.Filter, plan: PictureSmoothing.Plan, arrived: Double?) -> Bool {
         if layer.drawableSize != plan.drawable { layer.drawableSize = plan.drawable }
         let width = CVPixelBufferGetWidth(image), height = CVPixelBufferGetHeight(image)
-        var cvTexture: CVMetalTexture?
-        guard CVMetalTextureCacheCreateTextureFromImage(nil, textures, image, nil, .bgra8Unorm, width, height, 0, &cvTexture) == kCVReturnSuccess,
-              let cvTexture, let source = CVMetalTextureGetTexture(cvTexture) else { return false }
-        let across = plan.across(sourceRows: height), down = plan.down()
-        let columns = Int(across.viewport.width)
-        if intermediate?.width != columns || intermediate?.height != height {
+        func plane(_ i: Int, _ format: MTLPixelFormat) -> CVMetalTexture? {
+            var made: CVMetalTexture?
+            CVMetalTextureCacheCreateTextureFromImage(nil, textures, image, nil, format, CVPixelBufferGetWidthOfPlane(image, i),
+                                                      CVPixelBufferGetHeightOfPlane(image, i), i, &made)
+            return made
+        }
+        guard CVPixelBufferGetPlaneCount(image) == 2, let cvBrightness = plane(0, .r8Unorm), let cvChroma = plane(1, .rg8Unorm),
+              let brightness = CVMetalTextureGetTexture(cvBrightness), let chroma = CVMetalTextureGetTexture(cvChroma) else { return false }
+        var colour = StreamShader.Colour(of: image)
+        let passes = PictureSmoothing.passes(filter, plan: plan, sourceWidth: width, sourceHeight: height)
+        if passes != passesSaid {
+            passesSaid = passes
+            print("smoothing: \(width)×\(height) into \(Int(plan.picture.width))×\(Int(plan.picture.height)), \(filter), "
+                  + (passes == .two ? "in two passes" : "in one pass"))
+        }
+        let across = plan.across(sourceRows: height), columns = Int(across.viewport.width)
+        if passes != .two {
+            intermediate = nil      // tens of megabytes; a command buffer still drawing from it keeps it
+        } else if intermediate?.width != columns || intermediate?.height != height {
             let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba16Float, width: columns, height: height, mipmapped: false)
             d.usage = [.renderTarget, .shaderRead]
             d.storageMode = .private
             intermediate = device.makeTexture(descriptor: d)
+            guard intermediate != nil else { return false }
         }
-        guard let intermediate, let drawable = layer.nextDrawable(), let buffer = commands.makeCommandBuffer() else { return false }
+        guard let drawable = layer.nextDrawable(), let buffer = commands.makeCommandBuffer() else { return false }
 
         func pass(into texture: MTLTexture, pipeline: MTLRenderPipelineState, from src: MTLTexture,
-                  _ step: (viewport: CGRect, origin: CGPoint, size: CGSize), axis: Int32, last: Bool) {
+                  _ step: (viewport: CGRect, origin: CGPoint, size: CGSize), filter: PictureSmoothing.Filter, axis: Int32, last: Bool) {
             let d = MTLRenderPassDescriptor()
             d.colorAttachments[0].texture = texture
             d.colorAttachments[0].loadAction = last ? .clear : .dontCare
@@ -393,11 +446,19 @@ final class MetalStreamRenderer {
                                         filter: filter.shaderMode, axis: axis, clampOut: last ? 1 : 0)
             encoder.setFragmentBytes(&p, length: MemoryLayout<StreamShader.Params>.stride, index: 0)
             encoder.setFragmentTexture(src, index: 0)
+            if src === brightness {
+                encoder.setFragmentTexture(chroma, index: 1)
+                encoder.setFragmentBytes(&colour, length: MemoryLayout<StreamShader.Colour>.stride, index: 1)
+            }
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
             encoder.endEncoding()
         }
-        pass(into: intermediate, pipeline: toIntermediate, from: source, across, axis: 0, last: false)
-        pass(into: drawable.texture, pipeline: toDrawable, from: intermediate, down, axis: 1, last: true)
+        if case .one(let filter) = passes {
+            pass(into: drawable.texture, pipeline: straight, from: brightness, plan.only(), filter: filter, axis: 0, last: true)
+        } else if let intermediate {
+            pass(into: intermediate, pipeline: toIntermediate, from: brightness, across, filter: filter, axis: 0, last: false)
+            pass(into: drawable.texture, pipeline: toDrawable, from: intermediate, plan.down(), filter: filter, axis: 1, last: true)
+        }
         // When the screen showed it, by its own word: arriving to the screen, whole (0: it never did). A simulator has no
         // such word: there it is when the picture was drawn, without the wait for the screen.
         if let arrived, let clock {
@@ -410,7 +471,7 @@ final class MetalStreamRenderer {
         buffer.present(drawable)
         lock.lock(); let first = firstDrawOwed; firstDrawOwed = false; lock.unlock()
         buffer.addCompletedHandler { [weak self] _ in
-            _ = cvTexture     // the frame's texture lives until the GPU is done with it
+            _ = (cvBrightness, cvChroma)     // the frame's textures live until the GPU is done with it
             if first { DispatchQueue.main.async { self?.onFirstDraw?() } }
         }
         buffer.commit()

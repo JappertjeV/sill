@@ -150,45 +150,123 @@ extension PictureSmoothing {
     }
 }
 
+// MARK: - One pass or two
+
+extension PictureSmoothing {
+    /// How MetalStreamRenderer draws a frame: `one` pass, from the decoded picture straight into the drawable, with the
+    /// filter it carries (`nearest` or `bilinear`); or `two`, across into an `.rgba16Float` texture and down from there
+    /// (`Plan`), 8 bytes a pixel written and read back for every frame.
+    enum Passes: Equatable { case one(Filter), two }
+
+    /// One pass where it draws what the two would. None: the nearest pixel, at any scale. A picture drawn one for one on
+    /// whole pixels: every filter weighs the pixel itself 1 and the others 0, so the nearest pixel is all of them. Low
+    /// (bilinear) where the picture shrinks in neither direction: the two passes are one blend of 2 × 2 pixels. Where it
+    /// shrinks, Low widens its reach so that fine detail averages instead of aliasing (`resample`), which takes both
+    /// passes, as Medium and High always do.
+    static func passes(_ filter: Filter, plan: Plan, sourceWidth: Int, sourceHeight: Int) -> Passes {
+        let p = plan.picture, width = CGFloat(sourceWidth), height = CGFloat(sourceHeight)
+        let oneForOne = p.width == width && p.height == height && p.minX == p.minX.rounded() && p.minY == p.minY.rounded()
+        if filter == .nearest || oneForOne { return .one(.nearest) }
+        if filter == .bilinear, p.width >= width, p.height >= height { return .one(.bilinear) }
+        return .two
+    }
+}
+
 // MARK: - Which layer gets the frames
 
 extension PictureSmoothing {
-    /// Who is fed the stream's frames: the system's video layer (`system`), Sill's own renderer (`own`), or
-    /// both. Never neither.
+    /// What the system's video layer is fed.
+    enum SystemFeed: Equatable {
+        /// Nothing: Sill's renderer alone draws.
+        case nothing
+        /// The stream's own frames, which it decodes itself.
+        case stream
+        /// The pictures Sill's renderer decoded, some of them (`Sharing`): the layer is covered by the renderer's and needs
+        /// only a current picture for Picture in Picture to take. No decoding of its own.
+        case decoded
+    }
+
+    /// Who is fed the stream's frames: the system's video layer (`system`) or Sill's own renderer (`own`). Never
+    /// neither, and never both: until 2026-12-27 the layer decoded every frame a second time while Picture in
+    /// Picture was offered, under the renderer's picture.
     struct Route: Equatable {
-        var system: Bool
+        var system: SystemFeed
         var own: Bool
-        static let systemOnly = Route(system: true, own: false)
+        static let systemOnly = Route(system: .stream, own: false)
+        /// How many decoders have the stream.
+        var decoders: Int { (system == .stream ? 1 : 0) + (own ? 1 : 0) }
         /// Whether the picture on screen is the system layer's. While Sill's renderer draws over it, fed or not, the
         /// layer's own count of the frames it showed and dropped (Stats for Nerds) says nothing of what is seen.
         var systemDraws: Bool { !own }
     }
 
     /// Automatic, or no Metal here (`metal`: the renderer could be made): the system's layer alone, today's
-    /// path exactly. Otherwise Sill's renderer, and the system's layer too while Picture in Picture is offered
-    /// (iOS takes the system layer's picture into Picture in Picture as Sill leaves, so it must have one) and
+    /// path exactly. Otherwise Sill's renderer, its decoded pictures shared with the system's layer while Picture in
+    /// Picture is offered (iOS takes the system layer's picture as Sill leaves, so it must have a current one) and
     /// the system's layer alone while Picture in Picture shows (Sill's own view is not on screen then).
     /// `hdr`: an HDR picture is the system layer's too, since Sill's renderer draws in 8 bits.
     static func route(_ level: PictureSmoothing, metal: Bool, pipOffered: Bool, pipActive: Bool, hdr: Bool = false) -> Route {
         guard level.usesOwnRenderer, metal, !hdr else { return .systemOnly }
         if pipActive { return .systemOnly }
-        return Route(system: pipOffered, own: true)
+        return Route(system: pipOffered ? .decoded : .nothing, own: true)
     }
 
     /// What a change of route does with the picture on screen: the path that stops being fed keeps its last picture
     /// up until the one that starts has its first frame (the next keyframe, up to 2 s away for a still window), never
     /// black meanwhile. `keepSystem`: the system layer's picture stays (not flushed) until Sill's renderer has drawn;
     /// `keepOwn`: the renderer's layer stays, its last frame on it, until the system's layer shows one, and is cleared
-    /// then. A path that goes on being fed, or was fed beside the other already (Picture in Picture offered), has its
-    /// picture up anyway: nothing is kept for it.
+    /// then. A path that goes on being fed has its picture up anyway, and so has the system's layer where the renderer shared
+    /// its pictures with it (Picture in Picture offered): nothing is kept for it, and it goes on getting them (`bridges`).
     struct Handover: Equatable {
         var keepSystem: Bool
         var keepOwn: Bool
     }
 
     static func handover(from: Route, to: Route) -> Handover {
-        Handover(keepSystem: from.system && !from.own && to.own && !to.system,
-                 keepOwn: from.own && !from.system && to.system && !to.own)
+        Handover(keepSystem: from.system == .stream && !from.own && to.own && to.system == .nothing,
+                 keepOwn: from.own && from.system == .nothing && to.system == .stream && !to.own)
+    }
+
+    /// The system's layer takes over from pictures the renderer shared with it (Picture in Picture starts): it can decode
+    /// nothing before a keyframe, which takes a round trip, or seconds from a Mac that knows no ask. Until then the renderer
+    /// goes on decoding and sharing, so that the picture never stands still. Not while the picture waits for a keyframe
+    /// itself (`waiting`: a locked Mac's, a new source's), nor while Picture in Picture is paused (`frozen`).
+    static func bridges(from: Route, to: Route, waiting: Bool, frozen: Bool) -> Bool {
+        from.own && from.system == .decoded && to == .systemOnly && !waiting && !frozen
+    }
+
+    /// When the system's layer is given the renderer's newest decoded picture: `every` seconds while frames come, and once
+    /// more after the last (a still window sends none that would correct it; by then it is decoded). Pure; the display
+    /// view keeps the timer.
+    struct Sharing: Equatable {
+        /// Covered by the renderer's picture: how old Picture in Picture's first picture may be, a tenth of a second.
+        static let covered = 0.1
+        /// Seen, until the layer decodes for itself (`bridges`).
+        static let bridging = 1.0 / 30
+
+        private var lastFrame = -Double.infinity
+        private var looking = false
+
+        /// A frame went to the renderer: when to look, nil when a look is out already.
+        mutating func came(now: Double, every: Double) -> Double? {
+            lastFrame = now
+            guard !looking else { return nil }
+            looking = true
+            return now + every
+        }
+
+        /// The longest a frame is waited for: one still decoding then never comes.
+        static let longestDecode = 2.0
+
+        /// Looked: when to look again, nil when no frame came since the last look and none is `decoding` still (the last
+        /// one may take longer than `every`, on a warm device or the first of a new decoder).
+        mutating func looked(now: Double, every: Double, decoding: Bool) -> Double? {
+            looking = lastFrame > now - every || (decoding && lastFrame > now - Self.longestDecode)
+            return looking ? now + every : nil
+        }
+
+        /// The look that is out was called off.
+        mutating func stop() { looking = false }
     }
 }
 
@@ -222,6 +300,11 @@ extension PictureSmoothing {
             (CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0),
              CGPoint(x: CGFloat(x0), y: picture.minY),
              CGSize(width: CGFloat(x1 - x0), height: picture.height))
+        }
+
+        /// The only pass, where one will do (`passes`): the second pass's viewport, and the picture's own rectangle.
+        func only() -> (viewport: CGRect, origin: CGPoint, size: CGSize) {
+            (CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0), picture.origin, picture.size)
         }
 
         /// Where a pass's output pixel `i` (its centre `i + 0.5`) samples the source, in source pixels, as the
