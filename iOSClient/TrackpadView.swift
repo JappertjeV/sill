@@ -65,8 +65,22 @@ struct Trackpad: View {
 
 /// 1 pt dots on an 18 pt grid, the board's texture for "this surface is the one you drag on".
 struct TrackpadDots: View {
+    /// In the middle of the pad and clear of its edges (Trackpad Only's, which is most of the screen); else from its corner.
+    var centered = false
+    /// Where the hint's words are, on the pad: no dots there.
+    var hole = CGRect.null
+
     var body: some View {
         Canvas { context, size in
+            if centered {
+                let across = TrackpadDotGrid.places(size.width)
+                for y in TrackpadDotGrid.places(size.height) {
+                    for x in across where TrackpadDotGrid.stands(x: x, y: y, hole: hole) {
+                        context.fill(Path(ellipseIn: CGRect(x: x - 1, y: y - 1, width: 2, height: 2)), with: .color(.white.opacity(0.07)))
+                    }
+                }
+                return
+            }
             let step: CGFloat = 18
             let radius: CGFloat = 1
             let dot = GraphicsContext.Shading.color(.white.opacity(0.07))

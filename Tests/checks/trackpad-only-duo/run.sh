@@ -4,4 +4,4 @@
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
 "$here/build.sh" "$root" "$out/check" || { echo "$name: did not compile" >&2; exit 1; }
-"$out/check"
+"$out/check" "$root/iOSClient/TrackpadOnlyScreen.swift" "$root/iOSClient/PortraitStreamScreen.swift"

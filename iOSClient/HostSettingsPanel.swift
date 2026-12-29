@@ -348,7 +348,7 @@ struct HostSettingsPanel: View {
     /// pane is made afresh at each opening). DEBUG `-SillSettingsPage` or `-SillSettingsScroll` open on a page.
     @State private var page: SettingsMenus.Page? = HostSettingsPanel.pageAtStart
     /// The Laptop Widget Layout page (LaptopWidgetEditor; an iPhone Duo's) over Touch and Trackpad, from its row.
-    @State private var widgetEditorOpen = false
+    @State private var widgetEditorOpen = HostSettingsPanel.widgetsAtStart
     /// An editor across the pane, the key row's or the widgets': the pages under it are covered.
     private var editing: Bool { keyRowShown || widgetEditorOpen }
     /// This opening of Settings (SettingsPaneKey), and where the open page's rows were left through a turn or a fold; the first
@@ -419,6 +419,15 @@ struct HostSettingsPanel: View {
     private static var keyRowAtStart: Bool {
         #if DEBUG
         UserDefaults.standard.string(forKey: "SillKeyRowEditor") != nil
+        #else
+        false
+        #endif
+    }
+
+    /// DEBUG `-SillWidgetEditor 1`, with `-SillSettingsPage touch`: Laptop Widget Layout's editor open at once, for a photo.
+    private static var widgetsAtStart: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "SillWidgetEditor")
         #else
         false
         #endif
@@ -1197,11 +1206,11 @@ struct HostSettingsPanel: View {
                             // value keeps its unit (no-break spaces), and a wrap falls after a "·".
                             // It ends in how this device's connection reaches the Mac, the connect
                             // screen's word; "Direct" is the old "Connected directly" line.
-                            Text(Self.readout(state.stream, route: client.route))
+                            Text(Self.readout(state.stream, route: client.route, trackpadOnly: client.trackpadOnly))
                                 .fixedSize(horizontal: false, vertical: true)
                             // Its own line: beside the numbers it never fit the panel's width, and it
                             // is what confirms the Virtual Display switch took effect.
-                            if state.stream?.onVirtualDisplay == true {
+                            if !client.trackpadOnly, state.stream?.onVirtualDisplay == true {
                                 Text("On the virtual display")
                             }
                             // From afar, how, with the round trip (it needs no clock agreement between
@@ -1217,7 +1226,7 @@ struct HostSettingsPanel: View {
                             // Away from home (docs/remote-bundle-plan.md §5.8): which quality this
                             // connection's Mac runs for it, from the Mac's word. Its own line, wrapping
                             // like the readout; the quality kept whole.
-                            if let line = AwayCopy.headerLine(state.away) {
+                            if !client.trackpadOnly, let line = AwayCopy.headerLine(state.away) {
                                 Text(line.text)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -1226,8 +1235,8 @@ struct HostSettingsPanel: View {
                         .foregroundStyle(Palette.muted)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Self.spokenReadout(state.stream, route: client.route, remote: remoteRoute,
-                                                               rttMs: second?.rtt?.median)
-                                            + (AwayCopy.headerLine(state.away)?.spoken ?? ""))
+                                                               rttMs: second?.rtt?.median, trackpadOnly: client.trackpadOnly)
+                                            + (client.trackpadOnly ? "" : AwayCopy.headerLine(state.away)?.spoken ?? ""))
                     }
                     if let details = connectionDetails { connectionLine(details) }
                 }
@@ -1414,7 +1423,7 @@ struct HostSettingsPanel: View {
         case .seek(let words):
             sought = words
             seeking = true
-        case .reach(let setting): if let menu = setting.menu { open(menu, at: setting) }
+        case .reach(let setting): if let menu = SettingsMenus.page(of: setting.row, here) { open(menu, at: setting) }
         case .add: addFavorites()
         case .type(let words): harnessTyped = words
         case .pick(let setting): toggleFavorite(setting)
@@ -1742,7 +1751,8 @@ struct HostSettingsPanel: View {
         h.touchMode = TouchMode.offered(isiOSAppOnMac: Self.onAMac)
         h.setup = !Self.onAMac && onStream
         h.tours = onStream
-        h.haptics = TrackpadHaptics.hardwareSupported
+        h.picture = !client.trackpadOnly
+        h.haptics = TrackpadHaptics.offered
         h.hapticStrength = trackpadHapticsEnabled
         h.clipboard = ClipboardPolicy.hostTakes(client.hostClipboard)
         h.sendFiles = DeviceFilesCopy.rows(client.filesOffering).shown
@@ -1825,7 +1835,8 @@ struct HostSettingsPanel: View {
         case .sendAudio: return AnyView(sendAudio)
         case .microphone: return AnyView(microphoneRows)
         case .touchMode: return AnyView(touchModeRow)
-        case .trackpadSpeed: return AnyView(trackpadSpeedRow)
+        case .trackpadOnly: return AnyView(trackpadOnlyRow)
+        case .trackpadSpeed: return AnyView(trackpadRows)
         case .holdThenDrag: return AnyView(holdThenDragRow)
         case .reverseScrolling: return AnyView(reverseScrollingRow)
         case .followPointer: return AnyView(followPointerRow)
@@ -2537,25 +2548,41 @@ struct HostSettingsPanel: View {
     }
 
     @ViewBuilder private var tapDragSpeedControl: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        // As TrackpadSpeedRow under which it stands: slower on the left, faster on the right.
+        let gap = TrackpadTapDrag.gap(trackpadTapDragGap)
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 12) {
                 RowName(TrackpadOnlyMode.tapDragTitle).foregroundStyle(Palette.text)
                 Spacer(minLength: 8)
-                Text(TrackpadTapDrag.label(trackpadTapDragGap)).monospacedDigit().foregroundStyle(Palette.muted)
+                Text(TrackpadTapDrag.label(gap)).monospacedDigit().foregroundStyle(Palette.muted)
             }
-            Slider(value: Binding(get: { TrackpadTapDrag.gap(trackpadTapDragGap) },
-                                  set: { trackpadTapDragGap = $0; client.noteAction() }),
-                   in: TrackpadTapDrag.range) {
+            Slider(value: Binding(get: { TrackpadTapDrag.position(gap) }, set: { setTapDragGap(TrackpadTapDrag.gap(position: $0)) }), in: 0...1) {
                 Text(TrackpadOnlyMode.tapDragTitle)
             } minimumValueLabel: {
-                Image(systemName: "hare.fill").font(.footnote).foregroundStyle(Palette.muted)
-            } maximumValueLabel: {
                 Image(systemName: "tortoise.fill").font(.footnote).foregroundStyle(Palette.muted)
+            } maximumValueLabel: {
+                Image(systemName: "hare.fill").font(.footnote).foregroundStyle(Palette.muted)
             }
             .tint(Palette.accent)
         }
         .padding(.vertical, 10)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(TrackpadOnlyMode.tapDragTitle)
+        .accessibilityValue(TrackpadTapDrag.label(gap))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: setTapDragGap(TrackpadTapDrag.stepped(gap, faster: true))
+            case .decrement: setTapDragGap(TrackpadTapDrag.stepped(gap, faster: false))
+            @unknown default: break
+            }
+        }
         .rowFrame()
+    }
+
+    private func setTapDragGap(_ gap: Double) {
+        guard gap != TrackpadTapDrag.gap(trackpadTapDragGap) else { return }
+        trackpadTapDragGap = gap
+        client.noteAction()
     }
 
     @ViewBuilder private var trackpadHapticsControl: some View {
@@ -2596,7 +2623,7 @@ struct HostSettingsPanel: View {
         Toggle(isOn: $holdThenDrag) {
             RowName(TouchHold.title).foregroundStyle(Palette.text)
         }
-        .disabled(!directTouchRowsAct || client.trackpadOnly)
+        .disabled(!directTouchRowsAct)
         .rowFrame()
     }
 
@@ -2894,7 +2921,7 @@ struct HostSettingsPanel: View {
 
     private var favoritesShown: [SettingsMenus.Setting] {
         let h = here
-        return favoritesKept.shown { SettingsMenus.shows($0, h) }
+        return favoritesKept.shown { SettingsMenus.shows($0, h) && SettingsMenus.page(of: $0.row, h) != nil }
     }
 
     /// The rows' own changes, under a pane that keeps still what moves it (`still`): nothing under Reduce Motion.
@@ -3038,11 +3065,13 @@ struct HostSettingsPanel: View {
     private func entries(_ settings: [SettingsMenus.Setting]) -> [SettingsSearch.Entry] {
         var named = self
         named.macInWords = SettingsSearch.naming(mac)
-        return settings.map(named.entry)
+        let h = here
+        return settings.map { named.entry($0, h) }
     }
 
-    private func entry(_ setting: SettingsMenus.Setting) -> SettingsSearch.Entry {
-        SettingsSearch.Entry(setting: setting, title: title(setting, mac: mac), choices: choices(setting), notes: notes(setting))
+    private func entry(_ setting: SettingsMenus.Setting, _ h: SettingsMenus.Here) -> SettingsSearch.Entry {
+        SettingsSearch.Entry(setting: setting, title: title(setting, mac: mac), choices: choices(setting), notes: notes(setting),
+                             onFirstScreen: setting.menu != nil && SettingsMenus.page(of: setting.row, h) == nil)
     }
 
     /// Its name, as its row has it.
@@ -3300,10 +3329,10 @@ struct HostSettingsPanel: View {
         case .touchMode: return [TouchMode.footnote(mac: mac, device: device, native: TouchMode.offersNative(client.hostNativeTouch))]
             + (TouchMode.offersNative(client.hostNativeTouch) ? [TouchMode.whenTouchesStop] : [])
         case .trackpadOnly: return [trackpadOnlyNote]
-        case .trackpadSpeed: return [TrackpadSpeed.footnote(device: device, isiOSAppOnMac: Self.onAMac)]
+        case .trackpadSpeed: return client.trackpadOnly ? [] : [TrackpadSpeed.footnote(device: device, isiOSAppOnMac: Self.onAMac)]
         case .macTrackingSpeed: return [TrackpadOnlyMode.macTrackingFootnote]
         case .tapDragSpeed: return [TrackpadOnlyMode.tapDragFootnote]
-        case .trackpadHaptics: return [TrackpadHapticPolicy.Copy.footnote]
+        case .trackpadHaptics: return client.trackpadOnly ? [] : [TrackpadHapticPolicy.Copy.footnote]
         case .laptopWidgets: return [TrackpadOnlyMode.widgetsNote]
         case .holdThenDrag: return [TouchHold.footnote]
         case .reverseScrolling: return [Self.reverseScrollFooter(device: device)]
@@ -4159,63 +4188,65 @@ struct HostSettingsPanel: View {
         }
     }
 
-    @ViewBuilder private var trackpadSpeedRow: some View {
-        // Trackpad Only (#551): in and out of the trackpad without a picture, dimmed for a Mac that does not take it.
-        Rows {
-            one(.trackpadOnly)
-        }
+    /// Trackpad Only (#551): in and out of the trackpad without a picture, dimmed for a Mac that does not take it.
+    @ViewBuilder private var trackpadOnlyRow: some View {
+        Rows { one(.trackpadOnly) }
         Footnote(text: trackpadOnlyNote)
+    }
 
-        // Trackpad Speed (issues #86 and #428, TrackpadSpeed; PR #172): how far the pointer moves for a stroke on the
-        // trackpad below the picture and on the picture in Trackpad mode, this device's own, never sent; a slider with its
-        // number (TrackpadSpeedRow), 1.0×, the default, the movement before the setting. On every device, since the
-        // trackpad below the picture shows wherever a portrait layout does; after Touch Mode, the row that makes the
-        // picture a trackpad.
+    @ViewBuilder private var hapticRows: some View {
+        one(.trackpadHaptics)
+        if trackpadHapticsEnabled {
+            RowDivider()
+            one(.trackpadHapticStrength)
+        }
+    }
+
+    /// Trackpad Speed (issues #86 and #428, TrackpadSpeed; PR #172): how far the pointer moves for a stroke on the
+    /// trackpad below the picture and on the picture in Trackpad mode, this device's own, never sent; a slider with its
+    /// number (TrackpadSpeedRow), 1.0×, the default, the movement before the setting. On every device, since the
+    /// trackpad below the picture shows wherever a portrait layout does; after Touch Mode, the row that makes the
+    /// picture a trackpad. Then Trackpad Haptics (TrackpadHapticPolicy), where there is a Taptic Engine.
+    ///
+    /// In Trackpad Only one card, where Quality, Resolution and Frame Rate are over a picture, with the two its pad alone goes
+    /// by: Mac Tracking Speed (TrackpadMacTracking) and Double-Tap Drag Speed (TrackpadTapDrag).
+    @ViewBuilder private var trackpadRows: some View {
+        let padOnly = client.trackpadOnly
         Rows {
             one(.trackpadSpeed)
-        }
-        Footnote(text: TrackpadSpeed.footnote(device: device, isiOSAppOnMac: Self.onAMac))
-
-        // Mac Tracking Speed: a pointer that speeds up with the finger (TrackpadMacTracking), as an option. Trackpad Only's
-        // pad alone, as Double-Tap Drag Speed below: the other pads move and drag as they did.
-        Rows {
-            one(.macTrackingSpeed)
-        }
-        Footnote(text: TrackpadOnlyMode.macTrackingFootnote)
-
-        // Double-Tap Drag Speed (TrackpadTapDrag): how quickly the second tap must land to hold the button down.
-        Rows {
-            one(.tapDragSpeed)
-        }
-        Footnote(text: TrackpadOnlyMode.tapDragFootnote)
-
-        // Trackpad Haptics (TrackpadHapticPolicy / TrackpadHaptics): shown only on devices with Taptic Engine hardware.
-        if TrackpadHaptics.hardwareSupported {
-            Rows {
-                one(.trackpadHaptics)
-                if trackpadHapticsEnabled {
+            if padOnly {
+                RowDivider()
+                one(.macTrackingSpeed)
+                RowDivider()
+                one(.tapDragSpeed)
+                if TrackpadHaptics.offered {
                     RowDivider()
-                    one(.trackpadHapticStrength)
+                    hapticRows
                 }
             }
+        }
+        Footnote(text: padOnly ? TrackpadOnlyMode.macTrackingFootnote + sentenceGap + TrackpadOnlyMode.tapDragFootnote
+                 : TrackpadSpeed.footnote(device: device, isiOSAppOnMac: Self.onAMac))
+        if TrackpadHaptics.offered, !padOnly {
+            Rows { hapticRows }
             Footnote(text: TrackpadHapticPolicy.Copy.footnote)
         }
     }
 
     private var trackpadOnlyNote: String {
-        TrackpadOnlyMode.footnote(mac: mac, device: device, macTakes: TrackpadOnly.takes(client.hostTrackpad))
+        client.trackpadOnly ? TrackpadOnlyMode.showPictureFootnote(mac: mac)
+            : TrackpadOnlyMode.footnote(mac: mac, device: device, macTakes: TrackpadOnly.takes(client.hostTrackpad))
     }
 
     @ViewBuilder private var holdThenDragRow: some View {
         // Hold, Then Drag (issue #178, PR #292; TouchHold): on unless turned off (Noah, 2026-11-20), this device's
         // own, never sent: Direct Touch's, under Touch Mode, and dimmed in Trackpad mode, its footnote saying why
         // (the pad over the picture takes the fingers, with its own touch and hold, then drag:
-        // TouchMode.directTouchRowsAct); in Trackpad Only too, where there is no picture to touch.
+        // TouchMode.directTouchRowsAct).
         Rows {
             one(.holdThenDrag)
         }
-        let why = client.trackpadOnly ? TrackpadOnlyMode.holdThenDragNote : TouchMode.holdThenDragNote(touchMode, mac: mac)
-        Footnote(text: TouchHold.footnote + (why.map { sentenceGap + $0 } ?? ""))
+        Footnote(text: TouchHold.footnote + (TouchMode.holdThenDragNote(touchMode, mac: mac).map { sentenceGap + $0 } ?? ""))
     }
 
     @ViewBuilder private var reverseScrollingRow: some View {
@@ -4294,13 +4325,17 @@ struct HostSettingsPanel: View {
         GameControllerNote(client: client, on: gameControllerOn, device: device, mac: mac)
         // Touch Controller: sticks and buttons in place of the trackpad, and over the picture on its side, its own switch (one
         // arrangement since Noah picked A, so no Layout row). Off gives the touches back at once.
-        Rows {
-            one(.touchController)
+        // Trackpad Only does not draw it.
+        let touch = touchControllerOn && !client.trackpadOnly
+        if !client.trackpadOnly {
+            Rows {
+                one(.touchController)
+            }
+            // Why no game has it yet, while it is on, then what it does.
+            TouchControllerNote(client: client, on: touchControllerOn, trackpad: controllerTrackpad, mac: mac)
         }
-        // Why no game has it yet, while it is on, then what it does.
-        TouchControllerNote(client: client, on: touchControllerOn, trackpad: controllerTrackpad, mac: mac)
         // Its trackpad, while it is on: without it there is nothing for the switch to act on.
-        if touchControllerOn {
+        if touch {
             Rows {
                 one(.controllerTrackpad)
             }
@@ -4311,7 +4346,7 @@ struct HostSettingsPanel: View {
             one(.combineControllers)
         }
         Footnote(text: GamepadPolicy.combineFootnote(device: device, mac: mac))
-        ConnectedControllers(client: client, readings: client.padReadings, pads: gameControllerOn, touch: touchControllerOn,
+        ConnectedControllers(client: client, readings: client.padReadings, pads: gameControllerOn, touch: touch,
                              combined: combineControllersOn)
     }
 
@@ -4336,10 +4371,13 @@ struct HostSettingsPanel: View {
         }
         functionKeyRows
         // Sound Key (SoundKey), on every device and for every Mac: one without sound has no key, whatever this says.
-        Rows {
-            one(.soundKey)
+        // Not in Trackpad Only, which has no sound to mute.
+        if !client.trackpadOnly {
+            Rows {
+                one(.soundKey)
+            }
+            Footnote(text: SoundKey.Copy.footnote(device: device))
         }
-        Footnote(text: SoundKey.Copy.footnote(device: device))
         Rows {
             one(.holdToLock)
         }
@@ -4393,11 +4431,13 @@ struct HostSettingsPanel: View {
     /// turned on, with what it does under it (SoftNewlines.Copy); on a Mac running the iPad app, Send ⌘ Shortcuts to ‹Mac› (#129,
     /// MacKeyCommands), on unless turned off, which is about a hardware keyboard's ⌘ shortcuts there.
     @ViewBuilder private var keys: some View {
-        // Keyboard When Apps Opens (AppsKeyboard), on every device.
-        Rows {
-            one(.appsKeyboard)
+        // Keyboard When Apps Opens (AppsKeyboard), on every device; Trackpad Only has no Apps list.
+        if !client.trackpadOnly {
+            Rows {
+                one(.appsKeyboard)
+            }
+            Footnote(text: AppsKeyboard.Copy.footnote + laptopKeyboardLine(folds ? laptopFlat ? LaptopFlat.Copy.apps : LaptopKeyboard.Copy.apps : LaptopKeyboard.Copy.appsIPad))
         }
-        Footnote(text: AppsKeyboard.Copy.footnote + laptopKeyboardLine(folds ? laptopFlat ? LaptopFlat.Copy.apps : LaptopKeyboard.Copy.apps : LaptopKeyboard.Copy.appsIPad))
         Rows {
             one(.dictatedLineBreaks)
         }
@@ -4773,9 +4813,9 @@ struct HostSettingsPanel: View {
     /// ("… · 15 Mbps · Wi-Fi"; StreamClient.route), when its path says (never on a remote session:
     /// its route line says how instead). Whether it runs on the virtual display is a line of its
     /// own (see `header`). A no-break space before each "·" keeps it with the value before it, so a
-    /// wrap at larger text never starts a line with one.
-    static func readout(_ stream: RunningStream?, route: DiscoveryPolicy.Method? = nil) -> String {
-        let values = stream.map { ["\($0.width)×\($0.height)", "\($0.fps)\u{00A0}fps", "\($0.mbps)\u{00A0}Mbps"] } ?? [String(localized: "Not streaming")]
+    /// wrap at larger text never starts a line with one. In Trackpad Only what runs is that: this device takes no picture.
+    static func readout(_ stream: RunningStream?, route: DiscoveryPolicy.Method? = nil, trackpadOnly: Bool = false) -> String {
+        let values = trackpadOnly ? [TrackpadOnlyMode.title] : stream.map { ["\($0.width)×\($0.height)", "\($0.fps)\u{00A0}fps", "\($0.mbps)\u{00A0}Mbps"] } ?? [String(localized: "Not streaming")]
         return (values + [route?.word].compactMap { $0 }).joined(separator: "\u{00A0}· ")
     }
 
@@ -4788,12 +4828,13 @@ struct HostSettingsPanel: View {
     /// from afar the remote route with the round trip, which wins (a remote session has no link
     /// word; see `header`).
     static func spokenReadout(_ stream: RunningStream?, route: DiscoveryPolicy.Method? = nil, remote: RemoteRoute? = nil,
-                              rttMs: Int? = nil) -> String {
+                              rttMs: Int? = nil, trackpadOnly: Bool = false) -> String {
         var link = route.map { spoken($0) } ?? ""
         if let remote {
             link = rttMs.map { String(localized: ", connected \(remote.phrase), \($0) millisecond round trip") }
                 ?? String(localized: ", connected \(remote.phrase)")
         }
+        if trackpadOnly { return TrackpadOnlyMode.title + link }
         guard let s = stream else { return String(localized: "Not streaming") + link }
         return (s.onVirtualDisplay
                 ? String(localized: "Streaming \(String(s.width)) by \(String(s.height)), \(s.fps) frames per second, \(s.mbps) megabits per second, on the virtual display")

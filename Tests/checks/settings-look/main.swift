@@ -403,7 +403,9 @@ func source(_ n: Int, _ path: String) -> String {
 let pager = source(1, "iOSClient/SettingsPager.swift"), panel = source(2, "iOSClient/HostSettingsPanel.swift")
 let streamScreen = source(3, "iOSClient/StreamScreen.swift")
 let client = source(4, "iOSClient/StreamClient.swift")
-check("the sources read", pager.count > 5_000 && panel.count > 10_000 && streamScreen.count > 10_000 && client.count > 100_000)
+let trackpadOnly = source(6, "iOSClient/TrackpadOnlyScreen.swift")
+check("the sources read", pager.count > 5_000 && panel.count > 10_000 && streamScreen.count > 10_000 && client.count > 100_000
+      && trackpadOnly.count > 10_000)
 /// The code of a declaration, from its first line to the next blank line at its own depth.
 func part(_ text: String, _ from: String, to: String) -> String {
     guard let a = text.range(of: from), let b = text.range(of: to, range: a.upperBound..<text.endIndex) else { return "" }
@@ -433,6 +435,14 @@ check("Settings comes up and goes down the same way, ground and rows as one",
       pager.contains(".modifier(active: MovedWhole(x: 0, y: travel).ignoredByLayout(), identity: MovedWhole(x: 0, y: 0).ignoredByLayout())")
       && streamScreen.contains("(reduceMotion ? AnyTransition.opacity : MovedWhole.rising(SettingsPane.travel(height: height, topInset: topInset))).lettingGo")
       && streamScreen.contains(".transition(settingsTransition(height: geo.size.height, topInset: insets.top))"))
+// Trackpad Only has a screen of its own under Settings: it faded in there, and up over the stream.
+check("over Trackpad Only as over the stream: the same way up and down",
+      trackpadOnly.contains("(reduceMotion ? AnyTransition.opacity : MovedWhole.rising(SettingsPane.travel(height: height, topInset: topInset))).lettingGo")
+      && trackpadOnly.contains(".transition(settingsTransition(height: geo.size.height, topInset: geo.safeAreaInsets.top))\n                        .zIndex(1)\n")
+      && trackpadOnly.contains("withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .settingsMove) { settingsOpen = true }")
+      && trackpadOnly.contains("withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .easeInOut(duration: SettingsPane.closeSeconds)) {"))
+check("and there too VoiceOver reads the screen afresh once it has gone",
+      trackpadOnly.contains("if restoreKeyboard, !settingsOpen { AccessibilityNotification.ScreenChanged().post() }"))
 // Settings moves at the screen's full rate as everything of Sill's does (Tests/checks/full-rate); a frame of it is late where the
 // screen under it is drawn anew.
 check("under Settings nothing is published that only the screen under it shows",
@@ -474,7 +484,7 @@ check("nor made twice to see whether they fit, once they are known to scroll",
       panel.contains("if offersTour || screen.place.start(screen.scrolling(scroll)).scrolls {\n            scrolling\n        } else {\n            ViewThatFits(in: .vertical) {"))
 check("a menu's place noted as it opens, the page's own begun afresh", panel.contains("firstPlace.opens(p)\n        pagePlace.forget()\n")
       && panel.contains("        jump = 1\n        withAnimation(pageMotion) { page = p }"))
-check("the first screen's place kept for as long as this device stays connected", pager.contains("kept.connected == client.connectedAt { return kept.keeper }"))
+check("the first screen's place kept for as long as this device stays connected", pager.contains("kept.connected == client.connectedAt, kept.trackpadOnly == client.trackpadOnly { return kept.keeper }"))
 check("the looks asked in one place each", panel.contains("let look = SettingsLook.shown") && panel.contains("let notes = SettingsLook.shown.notes")
       && panel.contains("SettingsLook.shown.fullScreenNote(whole: FullScreenPolicy.Copy.footnote)"))
 check("a menu's line the first that fits here, measured again as the text grows, and read whole",

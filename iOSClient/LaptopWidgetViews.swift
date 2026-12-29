@@ -19,18 +19,22 @@ struct LaptopWidgetContent: View {
             SpotifyWidget(client: client, size: size, oneCell: widget.width == 1 && widget.height == 1)
         default:
             if let shortcut = TrackpadShortcut.all.first(where: { $0.id == widget.kind }) {
+                // The editor's cells on the cover and on an iPhone are under 70 pt wide: there the names were cut to "Dict…".
+                let small = size.width < 70
                 Button { onShortcut(shortcut.id) } label: {
-                    VStack(spacing: 8) {
+                    VStack(spacing: small ? 4 : 8) {
                         Image(systemName: shortcut.systemImage)
-                            .font(.system(size: 22, weight: .semibold))
+                            .font(.system(size: small ? 17 : 22, weight: .semibold))
                             .foregroundStyle(Palette.accent)
+                            .frame(height: small ? 20 : 26)     // every symbol as tall, so the names beside each other line up
                         Text(shortcut.label)
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.system(size: small ? 10 : 13, weight: .medium))
                             .foregroundStyle(Palette.text)
                             .lineLimit(2)
+                            .minimumScaleFactor(small ? 0.8 : 1)
                             .multilineTextAlignment(.center)
                     }
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, small ? 3 : 8)
                     .frame(width: size.width, height: size.height)
                     .background(Palette.bar.opacity(0.9), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -72,8 +76,9 @@ struct VolumeWidget: View {
             let height = max(1, geo.size.height)
             ZStack {
                 if vertical {
-                    let top: CGFloat = 34
-                    let bottom: CGFloat = 16
+                    let ends = VolumeTrack.ends(height)
+                    let top: CGFloat = ends.start
+                    let bottom: CGFloat = ends.end
                     let usable = max(1, height - top - bottom)
                     let trackWidth: CGFloat = 14
                     Capsule().fill(Palette.control)
@@ -83,13 +88,14 @@ struct VolumeWidget: View {
                         .frame(width: trackWidth, height: max(trackWidth, usable * value))
                         .position(x: width / 2, y: top + usable - max(trackWidth, usable * value) / 2)
                     Circle().fill(Palette.text)
-                        .frame(width: 24, height: 24)
+                        .frame(width: ends.knob, height: ends.knob)
                         .position(x: width / 2, y: top + usable * (1 - value))
                     speakerIcon
-                        .position(x: width / 2, y: 18)
+                        .position(x: width / 2, y: ends.icon)
                 } else {
-                    let left: CGFloat = 34
-                    let right: CGFloat = 16
+                    let ends = VolumeTrack.ends(width)
+                    let left: CGFloat = ends.start
+                    let right: CGFloat = ends.end
                     let usable = max(1, width - left - right)
                     let trackHeight: CGFloat = 14
                     Capsule().fill(Palette.control)
@@ -99,10 +105,10 @@ struct VolumeWidget: View {
                         .frame(width: max(trackHeight, usable * value), height: trackHeight)
                         .position(x: left + max(trackHeight, usable * value) / 2, y: height / 2)
                     Circle().fill(Palette.text)
-                        .frame(width: 24, height: 24)
+                        .frame(width: ends.knob, height: ends.knob)
                         .position(x: left + usable * value, y: height / 2)
                     speakerIcon
-                        .position(x: 18, y: height / 2)
+                        .position(x: ends.icon, y: height / 2)
                 }
             }
             .frame(width: width, height: height)
@@ -114,13 +120,14 @@ struct VolumeWidget: View {
                         guard available else { return }
                         if dragStart == nil { dragStart = state?.volume ?? 0 }
                         let start = dragStart ?? 0
+                        let ends = VolumeTrack.ends(vertical ? height : width)
                         let usable: CGFloat
                         let delta: Double
                         if vertical {
-                            usable = max(1, height - 34 - 16)
+                            usable = max(1, height - ends.start - ends.end)
                             delta = Double(-gesture.translation.height / usable)
                         } else {
-                            usable = max(1, width - 34 - 16)
+                            usable = max(1, width - ends.start - ends.end)
                             delta = Double(gesture.translation.width / usable)
                         }
                         let next = min(1, max(0, start + delta))
@@ -250,15 +257,14 @@ struct SpotifyWidget: View {
                 .padding(12)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else if wide {
-                // Three or more cells wide: cover, track on the left, big transport controls on the right,
-                // using the whole rectangle.
-                HStack(spacing: 12) {
-                    artwork(fill: false, side: artSide)
+                // Three or more cells wide: cover, the song, and the keys as large as leave its name room (SpotifyBar).
+                HStack(spacing: SpotifyBar.gap) {
+                    artwork(fill: false, side: SpotifyBar.cover(width: size.width, height: size.height))
                     texts(wide: true)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                    controls(large: true)
+                    controls(side: SpotifyBar.side(width: size.width, height: size.height), spacing: SpotifyBar.keyGap)
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, SpotifyBar.padding)
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -267,8 +273,11 @@ struct SpotifyWidget: View {
                     artwork(fill: false, side: artSide)
                     VStack(alignment: .leading, spacing: 4) {
                         texts(wide: false)
-                        Spacer(minLength: 0)
-                        controls(large: false)
+                        // The editor's cells on the cover are too low for both.
+                        if size.height >= 76 {
+                            Spacer(minLength: 0)
+                            controls(large: false)
+                        }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 }
@@ -285,7 +294,7 @@ struct SpotifyWidget: View {
             Text(pos?.track ?? String(localized: "Not Playing"))
                 .font(.system(size: wide ? 16 : 13, weight: .semibold))
                 .foregroundStyle(Palette.text)
-                .lineLimit(size.height > 130 ? 2 : 1)
+                .lineLimit(size.height > (wide ? 80 : 130) ? 2 : 1)
                 .minimumScaleFactor(0.75)
             if let artist = pos?.artist, !artist.isEmpty {
                 Text(artist)
@@ -307,26 +316,33 @@ struct SpotifyWidget: View {
     private func controls(large: Bool) -> some View {
         let spacing: CGFloat = large ? 8 : 6
         let maxByHeight = size.height - (large ? 14 : 30)
-        let maxByWidth = (size.width - 24 - 2 * spacing) / 3.22
+        let maxByWidth = (size.width - 24 - 2 * spacing) / 3
         let side = max(22, min(large ? 58 : 38, maxByHeight, maxByWidth))
+        return controls(side: side, spacing: spacing)
+    }
+
+    private func controls(side: CGFloat, spacing: CGFloat) -> some View {
+        // A key drawn under a finger's 44 pt takes touches up to halfway the next one.
+        let reach = min(spacing / 2, max(0, (44 - side) / 2))
         return HStack(spacing: spacing) {
-            controlButton("backward.fill", label: String(localized: "Previous Track"), action: Widgets.previous, side: side)
+            controlButton("backward.fill", label: String(localized: "Previous Track"), action: Widgets.previous, side: side, reach: reach)
             controlButton(pos?.isPlaying == true ? "pause.fill" : "play.fill",
                           label: pos?.isPlaying == true ? String(localized: "Pause") : String(localized: "Play"),
-                          action: Widgets.playPause, side: side, primary: true)
-            controlButton("forward.fill", label: String(localized: "Next Track"), action: Widgets.next, side: side)
+                          action: Widgets.playPause, side: side, reach: reach, primary: true)
+            controlButton("forward.fill", label: String(localized: "Next Track"), action: Widgets.next, side: side, reach: reach)
         }
     }
 
-    private func controlButton(_ symbol: String, label: String, action: String, side: CGFloat, primary: Bool = false) -> some View {
-        let width = primary ? side * 1.22 : side
-        return Button { client.spotifyWidget(action) } label: {
+    private func controlButton(_ symbol: String, label: String, action: String, side: CGFloat, reach: CGFloat, primary: Bool = false) -> some View {
+        Button { client.spotifyWidget(action) } label: {
             Image(systemName: symbol)
-                .font(.system(size: side * (primary ? 0.46 : 0.40), weight: .bold))
+                .font(.system(size: side * (primary ? 0.42 : 0.36), weight: .bold))
                 .foregroundStyle(primary ? Palette.bar : Palette.text)
-                .frame(width: width, height: side)
-                .background(primary ? Palette.accent : Palette.control, in: Capsule())
-                .contentShape(Capsule())
+                .frame(width: side, height: side)
+                .background(primary ? Palette.accent : Palette.control, in: Circle())
+                .padding(reach)
+                .contentShape(Rectangle())
+                .padding(-reach)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

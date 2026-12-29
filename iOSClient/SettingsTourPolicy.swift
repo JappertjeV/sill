@@ -118,7 +118,7 @@ enum SettingsTourPolicy {
             switch topic {
             case .favorites, .keyRow: return true
             case .calls: return f.mac.camera || f.mac.microphone
-            case .laptop: return f.here.duo
+            case .laptop: return f.here.duo && f.here.picture
             case .clipboard: return !f.here.duo && f.here.clipboard
             case .games: return f.mac.games
             case .files: return f.mac.getFiles && f.here.getFiles
@@ -294,8 +294,7 @@ enum SettingsTourPolicy {
         case .games:
             return card(String(localized: "Play Your Mac’s Games"), [
                 row("gamecontroller", String(localized: "**Game Controller**: connect one to this \(device) and play on \(mac).")),
-                row("dpad", String(localized: "**Touch Controller** puts the sticks and buttons on your screen when you don’t have one with you.")),
-            ])
+            ] + (f.here.picture ? [row("dpad", String(localized: "**Touch Controller** puts the sticks and buttons on your screen when you don’t have one with you."))] : []))
         case .files:
             return card(String(localized: "Get Files From Your Mac"), [
                 row("square.and.arrow.down", String(localized: "**Get Files**: pick them on \(mac) and they’re saved on this \(device).")),

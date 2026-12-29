@@ -1373,6 +1373,10 @@ final class StreamClient: ObservableObject {
     @Published var hostWidgets: Int?
     /// The Mac's output volume and Spotify state as last sent (kind 69, Widgets.swift).
     @Published private(set) var widgetsState: WidgetState?
+    #if DEBUG
+    /// `-SillMockWidgets 1`: what a Mac would say, made up, for the layout harness.
+    func mockWidgets(_ state: WidgetState) { widgetsState = state }
+    #endif
     /// The kinds of the laptop widgets on screen (`Widgets.volumeKind`…, set by TrackpadOnlyScreen); empty with none.
     private var widgetsWanted: Set<String> = []
     /// The kinds this connection's Mac was last asked for; empty when it was asked for none, or to stop.

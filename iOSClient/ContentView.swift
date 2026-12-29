@@ -389,6 +389,10 @@ struct ContentView: View {
 ///   three-finger gestures (the Settings panel's last group, This iPad) off for one run, in the
 ///   normal app too. The mock Mac takes gestures (`WindowList.gestures` 1) in every settings case
 ///   but `legacy`, whose group then says to update Sill on the Mac.
+/// * `-Sill.trackpadOnly 1` — not a harness argument either: Trackpad Only (TrackpadOnlyMode) for one run, in the mock its screen
+///   in place of the stream screen, with `-SillSettings 1` Settings over it; `-SillMockTrackpadOnly 0` a Mac before it,
+///   `-SillMockHaptics 1` Trackpad Haptics' rows on a simulator, which has no Taptic Engine, `-SillMockWidgets 1` a volume and a
+///   song for its laptop widgets, and `-SillWidgetEditor 1` with `-SillSettingsPage touch` their editor.
 /// * `-SillMockNativeTouch 2` — the mock Mac has native touch (`WindowList.nativeTouch`), so Touch Mode has its third choice;
 ///   with `-Sill.touchMode native` it is the one chosen; without, Direct Touch.
 /// * `-SillBadgeWhy 1` — the card a tap on Touch Mode's badge opens is open as its row comes (TouchModeBadge).
@@ -1188,6 +1192,8 @@ struct LayoutHarness: View {
                 ConnectScreen(client: mock, adding: options.adding, typed: options.typed, scannerOverride: options.scanner,
                               addressCard: options.addressCard)
             }
+        } else if mock.trackpadOnly {
+            TrackpadOnlyScreen(client: mock, settingsOpen: spec.settingsOpen)
         } else {
             StreamScreen(client: mock,
                          drawerOpen: spec.drawerOpen,

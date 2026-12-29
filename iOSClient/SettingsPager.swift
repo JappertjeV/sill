@@ -273,13 +273,14 @@ struct SettingsPaneKey: Hashable {
         #endif
     }
 
-    /// The first screen's of each window's client, one a connection: a new one begins at its top.
-    private static var sessions: [ObjectIdentifier: (connected: Date?, keeper: SettingsPlaceKeeper)] = [:]
+    /// The first screen's of each window's client, one a connection: a new one begins at its top. So does the other first screen,
+    /// as Trackpad Only comes or goes: its rows are others.
+    private static var sessions: [ObjectIdentifier: (connected: Date?, trackpadOnly: Bool, keeper: SettingsPlaceKeeper)] = [:]
     static func first(of client: StreamClient) -> SettingsPlaceKeeper {
         let id = ObjectIdentifier(client)
-        if let kept = sessions[id], kept.connected == client.connectedAt { return kept.keeper }
+        if let kept = sessions[id], kept.connected == client.connectedAt, kept.trackpadOnly == client.trackpadOnly { return kept.keeper }
         let keeper = SettingsPlaceKeeper()
-        sessions[id] = (client.connectedAt, keeper)
+        sessions[id] = (client.connectedAt, client.trackpadOnly, keeper)
         return keeper
     }
 }

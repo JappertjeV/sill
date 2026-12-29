@@ -245,12 +245,12 @@ struct LaptopWidgetEditor: View {
         let across = CGFloat(LaptopWidgetLayout.columns), down = CGFloat(LaptopWidgetLayout.rows)
         let spacing = TrackpadOnlyLayout.laptopDeckSpacing
         let cellW = max(40, (width - (across - 1) * spacing) / across)
-        let size = CGSize(width: across * cellW + (across - 1) * spacing, height: down * max(40, cellW * 0.8) + (down - 1) * spacing)
+        let size = CGSize(width: across * cellW + (across - 1) * spacing, height: down * max(60, cellW * 0.8) + (down - 1) * spacing)
         let grid = LaptopWidgetGrid(size: size)
         let shown = displayedLayout
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Widgets")
+                Text("Grid")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Palette.muted)
                 Spacer()
@@ -275,6 +275,8 @@ struct LaptopWidgetEditor: View {
                             .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     .buttonStyle(.plain)
+                    // Under a widget, whose corners are rounder, its own stuck out.
+                    .opacity(shown.isTaken(column: col, row: row) ? 0 : 1)
                     .accessibilityLabel("Empty cell, row \(row + 1), column \(col + 1)")
                     .accessibilityHint(selected == nil ? "Select a widget first" : "Moves the selected widget here")
                     .accessibilityHidden(shown.isTaken(column: col, row: row))
@@ -615,18 +617,11 @@ private struct LaptopWidgetPreview: View {
             let trackpad = layout.trackpad
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(Palette.trackpad)
+                .overlay(TrackpadOnlyFace(layout: layout, hint: true))
                 .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
                 .frame(width: trackpad.width, height: trackpad.height)
                 .position(x: trackpad.midX, y: trackpad.midY)
-
-            Text(TrackpadOnlyMode.hint)
-                .font(.system(size: 10))
-                .foregroundStyle(Palette.muted.opacity(0.8))
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .frame(width: layout.hintFrame.width, height: layout.hintFrame.height)
-                .position(x: layout.hintFrame.midX, y: layout.hintFrame.midY)
         }
         .frame(width: layout.size.width, height: layout.size.height)
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
@@ -636,37 +631,32 @@ private struct LaptopWidgetPreview: View {
 
     private var headerMock: some View {
         HStack(spacing: 6) {
-            Circle().fill(Color.green).frame(width: 5, height: 5)
-            Capsule().fill(Palette.text.opacity(0.85)).frame(width: 70, height: 7)
+            Circle().fill(Color.green).frame(width: 8, height: 8)
+            Capsule().fill(Palette.text.opacity(0.85)).frame(width: 70, height: 10)
             Spacer(minLength: 2)
             ForEach(0..<3, id: \.self) { _ in
-                Circle().fill(Palette.control).frame(width: 20, height: 20)
+                Circle().fill(Palette.control).frame(width: 40, height: 40)
             }
-            Capsule().fill(Palette.control).frame(width: 52, height: 20)
+            Capsule().fill(Palette.control).frame(width: 146, height: 40)
         }
     }
 
     private var keyRowMock: some View {
-        HStack(spacing: 4) {
-            ForEach(0..<8, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
+        HStack(spacing: 8) {
+            ForEach(0..<12, id: \.self) { _ in
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(Palette.control)
                     .frame(maxWidth: .infinity)
             }
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 5)
-        .background(Palette.bar.opacity(0.6), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private var taskbarMock: some View {
         HStack(spacing: 6) {
-            ForEach(0..<4, id: \.self) { index in
-                Capsule()
-                    .fill(Palette.control)
-                    .frame(width: index == 0 ? 70 : 54, height: 26)
+            Capsule().fill(Palette.control).frame(width: 138, height: 48)
+            ForEach(0..<4, id: \.self) { _ in
+                Capsule().fill(Palette.control).frame(maxWidth: .infinity).frame(height: 48)
             }
-            Spacer(minLength: 0)
         }
         .padding(.horizontal, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

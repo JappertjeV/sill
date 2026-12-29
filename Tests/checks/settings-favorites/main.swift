@@ -81,9 +81,9 @@ all.fillPicture = true; all.virtualDesktopApps = true; all.fillDesktop = true; a
 all.clipboardRowsUnder = true; all.clipboardImages = true; all.standardFunctionKeys = true; all.optionAsCommand = true; all.capsLock = true
 all.syncNotices = true; all.syncOwnNotices = true; all.pairsHere = true; all.controllerTrackpad = true; all.laptopKeyboardRowsUnder = true; all.tips = true; all.setup = true; all.liveActivities = true
 all.haptics = true; all.hapticStrength = true
-check("everything: every setting", M.settings(all) == Setting.allCases)
+check("everything: every setting but the two that act in Trackpad Only alone", M.settings(all) == Setting.allCases.filter { ![.macTrackingSpeed, .tapDragSpeed].contains($0) })
 /// What goes with one thing of the Mac's or the device's.
-func without(_ change: (inout M.Here) -> Void) -> Set<Setting> { var h = all; change(&h); return Set(Setting.allCases).subtracting(M.settings(h)) }
+func without(_ change: (inout M.Here) -> Void) -> Set<Setting> { var h = all; change(&h); return Set(M.settings(all)).subtracting(M.settings(h)) }
 let goes: [(String, Set<Setting>, Set<Setting>)] = [
     ("Fill the Picture", without { $0.fillPicture = false }, [.fillPicture]),
     ("Open Apps on the Virtual Desktop", without { $0.virtualDesktopApps = false }, [.virtualDesktopApps]),
@@ -118,6 +118,14 @@ let goes: [(String, Set<Setting>, Set<Setting>)] = [
     ("Trackpad Haptics off", without { $0.hapticStrength = false }, [.trackpadHapticStrength]),
 ]
 for (what, went, expected) in goes { check("\(what): \(expected.map(\.rawValue).sorted().joined(separator: ", ")) alone go", went == expected) }
+// Trackpad Only (`picture`): what acts there alone is there alone, and what needs a picture, a bar or the Apps list is not.
+var padOnly = all; padOnly.picture = false
+let inPad = Set(M.settings(padOnly)), inStream = Set(M.settings(all))
+check("Mac Tracking Speed and Double-Tap Drag Speed in Trackpad Only alone", inPad.subtracting(inStream) == [.macTrackingSpeed, .tapDragSpeed])
+check("Trackpad Speed, Trackpad Only and the haptics in both", inPad.isSuperset(of: [.trackpadSpeed, .trackpadOnly, .trackpadHaptics, .trackpadHapticStrength])
+      && inStream.isSuperset(of: [.trackpadSpeed, .trackpadOnly, .trackpadHaptics, .trackpadHapticStrength]))
+check("gone in groups that stay: Touch Controller and its trackpad, Sound Key, Keyboard When Apps Opens",
+      Set(inStream.subtracting(inPad).filter { !M.ofThePicture.contains($0.row) }) == [.touchController, .controllerTrackpad, .soundKey, .appsKeyboard])
 var older = M.Here(); older.macSettings = false
 check("a Mac whose settings have not come: none of its settings", M.settings(older).allSatisfy { !$0.row.macs })
 
@@ -298,6 +306,10 @@ check("cut within the name, what is left of it is still the name's", SettingsSea
 let groups = search.groups("trackpad")
 check("under their menus' names, in their places, the best menu first", groups.map(\.menu) == [.touch] && groups.first?.hits.map(\.setting) == [.trackpadSpeed, .touchMode, .reverseScrolling])
 check("the first screen's own by the Mac's name", search.groups("frame").map(\.menu) == [nil, .connection, .picture])
+// In Trackpad Only the trackpad's own rows are on the first screen: found there, not under a menu that does not have them.
+let onFirst = SettingsSearch([Entry(setting: .trackpadSpeed, title: "Trackpad Speed", onFirstScreen: true), Entry(setting: .reverseScrolling, title: "Reverse Scrolling", notes: ["Turns the trackpad’s two-finger scroll around."])])
+check("a setting on the first screen for now: by the Mac's name, and no favorite to add", onFirst.groups("trackpad").map(\.menu).contains(nil)
+      && onFirst.hits("speed").first?.entry.menu == nil && onFirst.hits("speed").first?.entry.canBeFavorite == false && onFirst.hits("reverse").first?.entry.menu == .touch)
 check("a menu whose own name was typed first", search.groups("sound").first?.menu == .sound
       && search.groups("camera").map(\.menu) == [.sound, .look] && search.hits("camera").first?.setting == .cameraCorner)
 check("every hit in one group", ["frame", "sound", "mouse", "hdr"].allSatisfy { t in search.groups(t).flatMap(\.hits).count == search.hits(t).count })
@@ -346,7 +358,8 @@ do {
 typealias Copy = SettingsFavorites.Copy
 check("the section's", Copy.title == "Favorites" && Copy.add == "Add a Favorite" && Copy.edit == "Edit" && Copy.done == "Done")
 check("the menu's", Copy.adding == "Add Favorites" && Copy.search == "Search settings" && Copy.none(" pizza ") == "No settings match “pizza”."
-      && Copy.always("Quality") == "Quality is always on the first page.")
+      && Copy.always("Quality") == "Quality is always on the first page."
+      && Copy.now("Trackpad Speed") == "Trackpad Speed is on the first page.")
 check("what a list being edited offers", Copy.delete == "Delete" && Copy.up == "Move Up" && Copy.down == "Move Down" && Copy.place("Mute", 2, of: 5) == "Mute, 2 of 5")
 
 // MARK: - The panel and the views
@@ -388,7 +401,7 @@ for m in literal.matches(in: titles, range: NSRange(titles.startIndex..., in: ti
 check("kept on this device, for every Mac", panel.contains("@AppStorage(SettingsFavorites.key) private var storedFavorites = \"\"") && !part(panel, "private func keep(").contains("client.send"))
 check("a row let go is in its new place in the change that lets it go", part(panel, "private func keep(").contains("changedFavorites = list.stored\n        storedFavorites = list.stored")
       && panel.contains("SettingsFavorites(stored: changedFavorites ?? storedFavorites)") && panel.contains(".onChange(of: storedFavorites) { changedFavorites = nil }"))
-check("shown where its row is here", panel.contains("return favoritesKept.shown { SettingsMenus.shows($0, h) }"))
+check("shown where its row is here", panel.contains("return favoritesKept.shown { SettingsMenus.shows($0, h) && SettingsMenus.page(of: $0.row, h) != nil }"))
 check("what a controller's switch does goes with it, not with its menu", panel.contains("RowName(GamepadPolicy.title).foregroundStyle(Palette.text)\n        }\n        .rowFrame()\n        .onChange(of: gameControllerOn)"))
 check("another page takes neither the menu to add from nor Edit along", times(panel, "        leaveFavorites()\n") == 5)
 check("nor the keyboard of a row's own field, which would stay up over the page that opens",
@@ -433,11 +446,11 @@ check("it finds the rows themselves, the pictures in one row", panel.contains("r
       && panel.contains("if setting == .appIcon { AppIconPicker(oneRow: true) } else { control(setting) }"))
 check("in every setting there is here, the first page's own too", panel.contains("soughtKept.groups(entries(SettingsMenus.settings(here)), typed: sought)"))
 check("the Mac's name goes into the words with its marks, by the very functions the rows draw with, and is read without them",
-      part(panel, "    private func entries(_ settings: [SettingsMenus.Setting]) -> [SettingsSearch.Entry] {").contains("        var named = self\n        named.macInWords = SettingsSearch.naming(mac)\n        return settings.map(named.entry)\n")
+      part(panel, "    private func entries(_ settings: [SettingsMenus.Setting]) -> [SettingsSearch.Entry] {").contains("        var named = self\n        named.macInWords = SettingsSearch.naming(mac)\n        let h = here\n        return settings.map { named.entry($0, h) }\n")
       && panel.contains("    private var mac: String { macInWords ?? (client.macName.isEmpty") && times(panel, "macInWords = ") == 1
       && !part(panel, "    private func notes(_ setting: SettingsMenus.Setting) -> [String] {").contains("mac: client.macName")
       && panel.contains("client.microphoneRow(mac: mac) { return [footnote] }") && !part(panel, "    private var recordingNote: String {").contains(": client.macName,")
-      && !views.contains("Text(entry.title") && views.contains("Copy.always($0.entry.shown)"))
+      && !views.contains("Text(entry.title") && views.contains("$0.entry.onFirstScreen ? SettingsFavorites.Copy.now($0.entry.shown) : SettingsFavorites.Copy.always($0.entry.shown)"))
 check("a row that has the Mac's name in its own is marked as the search knows it", found.contains("MarkedText(text: sought.named[text] ?? text, typed: sought.typed)")
       && found.contains("($0.entry.shown, $0.entry.title)"))
 check("a menu's name opens it at the first setting found in it", found.contains("Button { open(menu, group.hits.first?.setting) } label: {"))

@@ -8,8 +8,9 @@ OUT = os.path.join(ROOT, ".build", "checks", "settings-look")
 os.makedirs(OUT, exist_ok=True)
 FILES = {"place": "iOSClient/SettingsPlace.swift", "look": "iOSClient/SettingsLook.swift", "pager": "iOSClient/SettingsPager.swift",
          "panel": "iOSClient/HostSettingsPanel.swift", "menus": "iOSClient/SettingsMenus.swift",
-         "stream": "iOSClient/StreamScreen.swift", "client": "iOSClient/StreamClient.swift", "book": "iOSClient/SettingsBook.swift"}
-S, L, G, P, W, C, B = "place", "look", "pager", "panel", "stream", "client", "book"
+         "stream": "iOSClient/StreamScreen.swift", "client": "iOSClient/StreamClient.swift", "book": "iOSClient/SettingsBook.swift",
+         "pad": "iOSClient/TrackpadOnlyScreen.swift"}
+S, L, G, P, W, C, B, T = "place", "look", "pager", "panel", "stream", "client", "book", "pad"
 MUTANTS = [
     # The motion.
     ("A1 the first screen left where it is under a page", S, "open ? -under * width * (1 - share(pull)) : 0", "0"),
@@ -95,7 +96,7 @@ MUTANTS = [
     ("E21 the rows scrolled to their place as Settings comes up", G, "        if Self.canBegin, starts.begins { return }\n", ""),
     ("E22 the scroll view not made at its place", P, "            .settingsStart(screen)\n", ""),
     ("E23 the rows made twice at each opening", P, "if offersTour || screen.place.start(screen.scrolling(scroll)).scrolls {", "if false {"),
-    ("E12 the place kept into another connection", G, "if let kept = sessions[id], kept.connected == client.connectedAt { return kept.keeper }", "if let kept = sessions[id] { return kept.keeper }"),
+    ("E12 the place kept into another connection", G, "if let kept = sessions[id], kept.connected == client.connectedAt, kept.trackpadOnly == client.trackpadOnly { return kept.keeper }", "if let kept = sessions[id] { return kept.keeper }"),
     ("E13 the title's gap by hand", G, "private var gap = SettingsPane.titleGap", "private var gap: CGFloat = 2"),
     ("E14 the title cut to one line", G, ".lineLimit(2)\n                    .fixedSize(horizontal: false, vertical: true)", ".lineLimit(1)"),
     ("E18 a page gone back from keeping the first screen's touches", G, "identity: Standing(x: 0))).lettingGo", "identity: Standing(x: 0)))"),
@@ -157,6 +158,10 @@ MUTANTS = [
     ("F10 a menu's line kept as an older text size had it", P, "ForEach(lines, id: \\.self) { Text($0) } }.id(typeSize)", "ForEach(lines, id: \\.self) { Text($0) } }"),
     ("F11 a cut line read as it is cut", P, "                            .accessibilityLabel(whole)\n", ""),
     ("F12 Full Screen's words whatever the look", P, "SettingsLook.shown.fullScreenNote(whole: FullScreenPolicy.Copy.footnote)", "FullScreenPolicy.Copy.footnote"),
+    # Over Trackpad Only.
+    ("T1 Settings fading in over Trackpad Only", T, ".transition(settingsTransition(height: geo.size.height, topInset: geo.safeAreaInsets.top))", ".transition(.opacity.lettingGo)"),
+    ("T2 coming up in the fade's time", T, ".easeOut(duration: 0.2) : .settingsMove", ".easeOut(duration: 0.2) : .easeOut(duration: 0.2)"),
+    ("T3 VoiceOver left where Settings was", T, "AccessibilityNotification.ScreenChanged().post()", "_ = 0"),
 ]
 wanted = sys.argv[1:]
 if wanted: MUTANTS = [m for m in MUTANTS if any(m[0].startswith(w + " ") or m[0] == w for w in wanted)]
@@ -186,7 +191,7 @@ for name, which, old, new in MUTANTS:
         os.remove(exe)
         subprocess.run(["swiftc", "-O", paths["menus"], os.path.join(ROOT, "iOSClient/SettingsFavorites.swift"), paths[S], paths[L], os.path.join(SP, "main.swift"), "-o", exe], check=True)
         built_from_sources = True
-    r = subprocess.run([exe, paths[G], paths[P], paths[W], paths[C], paths[B]], capture_output=True, text=True, timeout=600)
+    r = subprocess.run([exe, paths[G], paths[P], paths[W], paths[C], paths[B], paths[T]], capture_output=True, text=True, timeout=600)
     failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
     if r.returncode != 0:
         caught += 1

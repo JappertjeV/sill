@@ -277,3 +277,28 @@ struct LaptopEditorPages: Equatable {
         }
     }
 }
+
+/// The volume card along its slider: the speaker's middle, the room before and after the track, and how wide the knob is,
+/// which reaches half of that past both of the track's ends.
+enum VolumeTrack {
+    static func ends(_ long: Double) -> (icon: Double, start: Double, end: Double, knob: Double) {
+        let icon = min(28, max(13, long * 0.14))
+        return (icon, icon + max(min(24, max(14, long * 0.2)), icon - 4), max(min(16, max(10, long * 0.17)), icon - 4),
+                min(24, max(16, long * 0.2)))
+    }
+}
+
+/// The Spotify bar of three cells and more: cover, words, three keys of one size.
+enum SpotifyBar {
+    static let gap: Double = 10
+    static let keyGap: Double = 6
+    static let padding: Double = 12
+
+    /// A key: a finger's 44 pt, larger only where the words keep their room.
+    static func side(width: Double, height: Double) -> Double { min(58, max(44, min(height - 24, (width - 230) / 3))) }
+    static func cover(width: Double, height: Double) -> Double { max(28, min(height - 24, width * 0.36, 96)) }
+    /// What is left for the song's name.
+    static func words(width: Double, height: Double) -> Double {
+        width - 2 * padding - 2 * gap - cover(width: width, height: height) - 3 * side(width: width, height: height) - 2 * keyGap
+    }
+}

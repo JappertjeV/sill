@@ -23,6 +23,16 @@ enum TrackpadTapDrag {
     static var current: Double { gap(UserDefaults.standard.object(forKey: defaultsKey)) }
 
     static func label(_ gap: Double) -> String { "\(Int((gap * 1000).rounded())) ms" }
+
+    /// Where the gap stands on its slider, 0 to 1: the shortest at the right, as a speed's fastest is.
+    static func position(_ gap: Double) -> Double { (range.upperBound - gap) / (range.upperBound - range.lowerBound) }
+    /// The gap there, in whole hundredths of a second, as its label reads.
+    static func gap(position: Double) -> Double {
+        within(range.upperBound - min(max(position, 0), 1) * (range.upperBound - range.lowerBound))
+    }
+    /// One step of VoiceOver's, 50 ms.
+    static func stepped(_ gap: Double, faster: Bool) -> Double { within(gap + (faster ? -0.05 : 0.05)) }
+    private static func within(_ gap: Double) -> Double { min(max((gap * 100).rounded() / 100, range.lowerBound), range.upperBound) }
 }
 
 /// What a stroke sends as it clears the tap's dead zone, the first points of travel, held back so a tap clicks without

@@ -1345,9 +1345,13 @@ enum KeyRowCap {
 /// accessibility text sizes, whose long press shows the cap large (`capsHold`).
 struct KeyRow: View {
     enum Keys { case full, phone }
+    /// The Duo half open as a book has a row on each page (Trackpad Only): `.leading` the keys a phone's row has, without the
+    /// arrows, which are `.trailing`'s, with Spotlight and Keyboard.
+    enum Part { case whole, leading, trailing }
 
     let metrics: PortraitMetrics
     let keys: Keys
+    var part: Part = .whole
     @Binding var latched: KeyModifiers
     /// The part of `latched` a use does not spend (ModifierLock).
     @Binding var locked: KeyModifiers
@@ -1381,7 +1385,8 @@ struct KeyRow: View {
     var capsHold: Bool { !(keys == .phone && dynamicTypeSize.isAccessibilitySize) }
     /// Arrow Keys (Settings › This iPhone › Keys; PhoneKeyRow.arrowKeysKey): off unless turned on. On, a
     /// phone's row adds the four arrows and scrolls; an iPad's rows (`.full`) have them either way.
-    @AppStorage(PhoneKeyRow.arrowKeysKey) private var arrowKeys = PhoneKeyRow.arrowKeysDefault
+    @AppStorage(PhoneKeyRow.arrowKeysKey) private var arrowKeysOn = PhoneKeyRow.arrowKeysDefault
+    private var arrowKeys: Bool { arrowKeysOn && part == .whole }
     /// Whether the Mac takes what the function keys' icons show (StreamScreen); else they are the plain F keys.
     @Environment(\.macTakesSpecialKeys) private var macTakesSpecialKeys
     /// Function Keys (PhoneKeyRow.functionKeysKey), and Standard Function Keys under it (FunctionKey.standardKey): both off
@@ -1400,6 +1405,7 @@ struct KeyRow: View {
         #if DEBUG
         if metrics.keyColumns != nil { return nil }
         #endif
+        if part == .trailing { return nil }
         return kept.layouts[slot]
     }
     /// Switch App held (AppSwitchHold), its timer, and the second step of a key that has two.
@@ -1489,6 +1495,10 @@ struct KeyRow: View {
                 ownRow(own)
             } else if keys == .phone && PhoneKeyRow.scrolls(toggles: toggles, arrowKeys: arrowKeys, functionKeys: functionKeys) {
                 strip(groups)
+            } else if part == .trailing {
+                if kept.layouts[.phone] == nil {      // else the leading page has the person's own row, whole
+                    capRows([PhoneKeyRow.own(spotlight: showSpotlight).flatMap(\.list).dropFirst(PhoneKeyRow.named).map(Self.key)])
+                }
             } else if keys == .full, !toggles.isEmpty, !metrics.splitKeys {
                 // The halves' one line with Mic or Camera: a phone's row, sliding, and Keyboard beside it, which stands still.
                 pinned(PhoneKeyRow.halves(toggles: toggles, spotlight: showSpotlight, functionKeys: functionKeys))

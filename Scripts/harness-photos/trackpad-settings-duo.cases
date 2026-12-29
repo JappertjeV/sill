@@ -1,0 +1,38 @@
+# Settings opened from Trackpad Only beside the stream screen's own, in each of the Duo's poses (iOS 27.1), on the window itself
+# (`-SillLayout device`), so the fold and the safe area are iOS's; then every menu Trackpad Only has.
+#   Scripts/harness-photos.sh Scripts/harness-photos/trackpad-settings-duo.cases --sheet
+cover-pad            -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 --pose=closed-upright --wait=6
+cover-pad-touch      -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 -SillSettingsPage touch --pose=closed-upright --wait=6
+cover-stream         -SillLayout device -SillSettings 1 -SillMockHaptics 1 --pose=closed-upright --wait=6
+cover-stream-touch   -SillLayout device -SillSettings 1 -SillMockHaptics 1 -SillSettingsPage touch --pose=closed-upright --wait=6
+coverside-pad        -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 --pose=closed-side --wait=6
+coverside-pad-touch  -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 -SillSettingsPage touch --pose=closed-side --wait=6
+coverside-stream     -SillLayout device -SillSettings 1 -SillMockHaptics 1 --pose=closed-side --wait=6
+coverside-stream-touch -SillLayout device -SillSettings 1 -SillMockHaptics 1 -SillSettingsPage touch --pose=closed-side --wait=6
+flat-pad             -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 --pose=flat-portrait --wait=6
+flat-pad-touch       -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 -SillSettingsPage touch --pose=flat-portrait --wait=6
+flat-stream          -SillLayout device -SillSettings 1 -SillMockHaptics 1 --pose=flat-portrait --wait=6
+flat-stream-touch    -SillLayout device -SillSettings 1 -SillMockHaptics 1 -SillSettingsPage touch --pose=flat-portrait --wait=6
+side-pad             -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 --pose=flat-landscape --wait=6
+side-pad-touch       -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 -SillSettingsPage touch --pose=flat-landscape --wait=6
+side-stream          -SillLayout device -SillSettings 1 -SillMockHaptics 1 --pose=flat-landscape --wait=6
+side-stream-touch    -SillLayout device -SillSettings 1 -SillMockHaptics 1 -SillSettingsPage touch --pose=flat-landscape --wait=6
+book-pad             -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 --pose=book --wait=6
+book-pad-touch       -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 -SillSettingsPage touch --pose=book --wait=6
+book-stream          -SillLayout device -SillSettings 1 -SillMockHaptics 1 --pose=book --wait=6
+book-stream-touch    -SillLayout device -SillSettings 1 -SillMockHaptics 1 -SillSettingsPage touch --pose=book --wait=6
+laptop-pad           -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 --pose=laptop --wait=6
+laptop-pad-touch     -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 -SillSettingsPage touch --pose=laptop --wait=6
+laptop-stream        -SillLayout device -SillSettings 1 -SillMockHaptics 1 --pose=laptop --wait=6
+laptop-stream-touch  -SillLayout device -SillSettings 1 -SillMockHaptics 1 -SillSettingsPage touch --pose=laptop --wait=6
+cover-pad-end        -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 -SillSettingsEnd 1 --pose=closed-upright --wait=6
+flat-pad-sound       -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 -SillSettingsPage sound --pose=flat-portrait --wait=6
+flat-pad-bar         -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 -SillSettingsPage bar --pose=flat-portrait --wait=6
+flat-pad-keyboard    -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 -SillSettingsPage keyboard --pose=flat-portrait --wait=6
+flat-pad-controllers -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 -SillSettingsPage controllers --pose=flat-portrait --wait=6
+flat-pad-files       -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 -SillSettingsPage files --pose=flat-portrait --wait=6
+flat-pad-connection  -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 -SillSettingsPage connection --pose=flat-portrait --wait=6
+flat-pad-look        -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 -SillSettingsPage look --pose=flat-portrait --wait=6
+flat-pad-about       -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 -SillSettingsPage about --pose=flat-portrait --wait=6
+cover-pad-large      -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL --pose=closed-upright --wait=6
+cover-pad-german     -SillLayout device -SillSettings 1 -SillMockHaptics 1 -Sill.trackpadOnly 1 -AppleLanguages (de) --pose=closed-upright --wait=6

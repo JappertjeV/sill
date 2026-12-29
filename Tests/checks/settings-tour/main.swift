@@ -58,6 +58,7 @@ func facts(duo: Bool = false, iPad: Bool = false, mac: TourMac = new, unlock: St
 check("an iPhone", P.steps(facts()) == [.favorites, .calls, .keyRow, .clipboard, .games, .files, .unlock])
 check("an iPad", P.steps(facts(iPad: true, unlock: "Touch ID")) == [.favorites, .calls, .keyRow, .clipboard, .games, .files, .unlock])
 check("an iPhone Duo: Laptop Keyboard in the clipboard's place", P.steps(facts(duo: true)) == [.favorites, .calls, .keyRow, .laptop, .games, .files, .unlock])
+check("Trackpad Only has no Laptop Keyboard to light", P.steps(facts(duo: true) { $0.here.picture = false }) == [.favorites, .calls, .keyRow, .games, .files, .unlock])
 check("an older Mac: what it cannot do is left out, and Away from home has Unlock's place", P.steps(facts(mac: old)) == [.favorites, .keyRow, .clipboard, .away]
       && P.steps(facts(duo: true, mac: old)) == [.favorites, .keyRow, .laptop, .away])
 check("a Mac that sends no settings: this device's own", P.steps(facts(mac: old) { $0.here.macSettings = false; $0.here.clipboard = false }) == [.favorites, .keyRow])
@@ -253,6 +254,7 @@ let S: [(T, F, [String], [String])] = [
      ["Copy There, Paste Here", "With Share Clipboard on, what you copy on Mac mini is ready to paste on this iPhone.", "To go the other way, copy something here, tap Paste, then press ⌘V on your Mac."]),
     (.games, facts(), ["gamecontroller", "dpad"],
      ["Play Your Mac’s Games", "Game Controller: connect one to this iPhone and play on Mac mini.", "Touch Controller puts the sticks and buttons on your screen when you don’t have one with you."]),
+    (.games, facts { $0.here.picture = false }, ["gamecontroller"], ["Play Your Mac’s Games", "Game Controller: connect one to this iPhone and play on Mac mini."]),
     (.files, facts(), ["square.and.arrow.down", "folder"],
      ["Get Files From Your Mac", "Get Files: pick them on Mac mini and they’re saved on this iPhone.", "Sync the Sill Folder keeps one folder the same on both."]),
     (.files, facts { $0.here.syncFolder = false }, ["square.and.arrow.down"], ["Get Files From Your Mac", "Get Files: pick them on Mac mini and they’re saved on this iPhone."]),

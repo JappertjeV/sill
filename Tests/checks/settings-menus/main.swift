@@ -43,7 +43,7 @@ for row in settings {
 check("the first screen's settings: Quality, Resolution and Frame Rate (one card) and Full Screen, nothing else",
       M.firstScreenRows.filter { $0.kind == .setting } == [.stream, .fullScreen])
 check("the first screen: the callouts, the card, Full Screen, Favorites, the menus, the version", M.firstScreenRows == [.notices, .stream, .fullScreen, .favorites, .menus, .version])
-check("fifty-seven settings in all: the fifty-one, the Keys group in three, Key Row, Autocorrect and Suggestions, the Tip Jar, and Laptop Widget Layout", settings.count == 57)
+check("fifty-eight settings in all: the fifty-one, the Keys group in three, Key Row, Autocorrect and Suggestions, the Tip Jar, Trackpad Only, and Laptop Widget Layout", settings.count == 58)
 check("no page lists what the screens place themselves (the menus, the version, This iPad, the problem, the line while loading)",
       Page.allCases.allSatisfy { p in !M.rows(p).contains { [.favorites, .menus, .version, .deviceHeading, .problem, .macStatus, .notices].contains($0) } })
 check("page(of:) agrees", settings.allSatisfy { r in M.page(of: r).map { M.rows($0).contains(r) } ?? M.firstScreenRows.contains(r) })
@@ -53,7 +53,7 @@ let expected: [Page: [Row]] = [
     .picture: [.virtualDisplay, .virtualDesktop, .hdr, .prioritizeSpeed, .appliesNote, .startOnVirtual, .bringWindows, .smoothing,
                .evenMotion, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds],
     .sound: [.sendAudio, .camera, .microphone],
-    .touch: [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .gestures, .pinch, .laptopWidgets],
+    .touch: [.touchMode, .trackpadOnly, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .gestures, .pinch, .laptopWidgets],
     .bar: [.keyRow, .rowKeys, .hideAa, .thumbnailHold, .hideThumbnails],
     .keyboard: [.textFields, .suggestions, .clipboard, .laptopKeys, .keys],
     .controllers: [.gameController],
@@ -203,6 +203,38 @@ check("Connection: the Mac's, This iPad, High Frame Rate Away, the name, the bac
       == [.connectionTest, .problem, .directWireless, .sillHostNote, .awayFromHome] && M.content(.connection, all).device == [.deviceHeading, .highFrameRateAway, .name, .keepInBackground, .liveActivities, .unlock])
 check("High Frame Rate Away: only where the screen shows more than 60 fps", !M.shows(.highFrameRateAway, phone)
       && !M.content(.connection, phone).device.contains(.highFrameRateAway) && M.shows(.highFrameRateAway, all))
+// MARK: - Trackpad Only: no picture
+
+func padOnly(_ h: M.Here) -> M.Here { var h = h; h.picture = false; h.fullScreen = false; h.tours = false; h.setup = false; return h }
+for h in [all, phone, pad, duo, older].map(padOnly) {
+    check("Trackpad Only: its own rows in the picture's place, then the way back to the picture, and Favorites",
+          M.firstScreen(h).mac == [.trackpadSpeed, .trackpadOnly, .favorites] && M.firstScreen(h).device == [.menus, .version])
+    check("what is on its first screen is on no page, and the rest is where it always is", settings.allSatisfy { r in
+        M.page(of: r, h) == ([.trackpadSpeed, .trackpadOnly].contains(r) ? nil : M.page(of: r)) })
+    check("nothing shows that acts on the picture, on any page", Page.allCases.allSatisfy { p in
+        let c = M.content(p, h); return (c.mac + c.device).allSatisfy { !M.ofThePicture.contains($0) } })
+    check("and none is said to show, to the search or a favorite either", M.ofThePicture.allSatisfy { !M.shows($0, h) })
+    check("no row twice", Set(M.firstScreen(h).mac).isDisjoint(with: Page.allCases.flatMap { M.content($0, h).mac + M.content($0, h).device }))
+    check("a menu there is has a row, and one with nothing left is not there", M.menus(h).allSatisfy { p in
+        let c = M.content(p, h); return (c.mac + c.device).contains { $0.kind == .setting || $0 == .macStatus } }
+        && Set(M.menus(h)).isDisjoint(with: [.picture, .recording, .pencil]))
+}
+let padDuo = padOnly(duo)
+check("Touch and Trackpad there: what a trackpad does", M.content(.touch, padDuo) == M.Content(mac: [], device: [.reverseScrolling, .gestures, .pinch, .laptopWidgets])
+      && M.summary(.touch, padDuo, device: "iPhone") == "Scrolling, gestures, pinch, laptop widgets")
+check("Sound, Camera and Microphone there: this device's two, with no heading over them", M.content(.sound, padDuo) == M.Content(mac: [], device: [.camera, .microphone])
+      && M.summary(.sound, padDuo, device: "iPhone") == "The camera and microphone")
+check("and with neither no such menu, whether or not the Mac's settings came", [noMic, olderNoMic].allSatisfy { !M.menus(padOnly($0)).contains(.sound) })
+check("Bar and Keys there: the key row", M.content(.bar, padDuo).device == [.keyRow, .rowKeys]
+      && M.summary(.bar, padDuo, device: "iPhone") == "Your keys, arrow keys, function keys, modifier keys")
+check("Keyboard and Dictation there: no Laptop Keyboard, no Apps list", M.content(.keyboard, padDuo).device == [.textFields, .suggestions, .clipboard, .keys]
+      && M.summary(.keyboard, padDuo, device: "iPhone") == "Text fields, autocorrect, the clipboard, dictated line breaks")
+check("Game Controllers there: a connected one", M.summary(.controllers, padDuo, device: "iPhone") == "A connected controller")
+check("Look there: no camera to draw round", !M.content(.look, padDuo).device.contains(.cameraCorner) && !M.summary(.look, padDuo, device: "iPhone").contains("Camera"))
+check("About and Help there: Settings Tour, for the picture's tour and What’s New are not", M.summary(.about, padDuo, device: "iPhone") == "Settings Tour, Sponsors and Contributors")
+check("Connection and Security whole but High Frame Rate Away", M.content(.connection, padOnly(all)).device == M.content(.connection, all).device.filter { $0 != .highFrameRateAway }
+      && M.content(.connection, padOnly(all)).mac == M.content(.connection, all).mac)
+
 // MARK: - Two pages side by side (Noah, 2026-12-25)
 
 check("at the start the important settings on the left, the menus on the right", M.leaves(nil, []) == [.first, .menus])
@@ -238,7 +270,7 @@ for p in Page.allCases where M.content(p, all).mac.isEmpty {
     check("around a fold, a page of this device's alone (\(p)): its first half leading, the rest trailing, in order",
           sides.leading + sides.trailing == c.device && sides.leading.count == (c.device.count + 1) / 2)
 }
-check("around a fold, Touch and Trackpad's eight: four and four", M.content(.touch, all).aroundFold.leading == Array(M.rows(.touch).prefix(4))
+check("around a fold, Touch and Trackpad's nine: five and four", M.content(.touch, all).aroundFold.leading == Array(M.rows(.touch).prefix(5))
       && M.content(.touch, all).aroundFold.trailing == Array(M.rows(.touch).suffix(4)))
 check("Laptop Widget Layout shows on an iPhone Duo alone", M.shows(.laptopWidgets, duo) && !M.shows(.laptopWidgets, phone)
       && !M.shows(.laptopWidgets, pad))
@@ -361,6 +393,16 @@ let pager = (try? String(contentsOfFile: args.count > 3 ? args[3] : "iOSClient/S
 let stream = (try? String(contentsOfFile: args.count > 6 ? args[6] : "iOSClient/StreamScreen.swift", encoding: .utf8)) ?? ""
 let recording = (try? String(contentsOfFile: args.count > 4 ? args[4] : "iOSClient/RecordingPolicy.swift", encoding: .utf8)) ?? ""
 check("the panel's source read, the pager's and Recording's", panel.count > 10_000 && pager.count > 5_000 && recording.count > 5_000)
+// Two first screens: where the rows of one were left is no place in the other.
+check("Trackpad Only's first screen begins at its top, whatever the stream's was left at, and the stream's too",
+      pager.contains("if let kept = sessions[id], kept.connected == client.connectedAt, kept.trackpadOnly == client.trackpadOnly { return kept.keeper }"))
+check("the panel says whether there is a picture, and under the Mac's name that there is none", panel.contains("h.picture = !client.trackpadOnly\n")
+      && panel.contains("Self.readout(state.stream, route: client.route, trackpadOnly: client.trackpadOnly)")
+      && panel.contains("Self.spokenReadout(state.stream, route: client.route, remote: remoteRoute,\n                                                               rttMs: second?.rtt?.median, trackpadOnly: client.trackpadOnly)")
+      && panel.contains("if !client.trackpadOnly, state.stream?.onVirtualDisplay == true {") && panel.contains("if !client.trackpadOnly, let line = AwayCopy.headerLine(state.away) {"))
+// What is found by a note shows it, so no note counts that is not on the screen here.
+check("in Trackpad Only the card's own two notes are the search's, not the stream's",
+      panel.contains("case .trackpadSpeed: return client.trackpadOnly ? [] :") && panel.contains("case .trackpadHaptics: return client.trackpadOnly ? [] :"))
 // rowView: one case per row, each its own getter behind its own AnyView.
 var getters: [String: String] = [:]
 let pattern = try! NSRegularExpression(pattern: #"case \.([A-Za-z]+): return AnyView\(([A-Za-z]+)\)"#)

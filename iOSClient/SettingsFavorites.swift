@@ -69,7 +69,8 @@ extension SettingsMenus {
             case .camera, .cameraPosition, .cameraMirror: return .camera
             case .microphone: return .microphone
             case .touchMode: return .touchMode
-            case .trackpadOnly, .trackpadSpeed, .macTrackingSpeed, .tapDragSpeed, .trackpadHaptics, .trackpadHapticStrength: return .trackpadSpeed
+            case .trackpadOnly: return .trackpadOnly
+            case .trackpadSpeed, .macTrackingSpeed, .tapDragSpeed, .trackpadHaptics, .trackpadHapticStrength: return .trackpadSpeed
             case .holdThenDrag: return .holdThenDrag
             case .reverseScrolling: return .reverseScrolling
             case .followPointer: return .followPointer
@@ -133,6 +134,9 @@ extension SettingsMenus {
         case .mute, .recordSound: return h.macHasSound
         case .cameraPosition, .cameraMirror: return h.cameraRowsUnder
         case .rotate: return h.rotate
+        // Trackpad Only's pad alone speeds up and drags by these; the bar, the Apps list and the touch controller are the picture's.
+        case .macTrackingSpeed, .tapDragSpeed: return !h.picture
+        case .soundKey, .appsKeyboard, .touchController: return h.picture
         case .trackpadHaptics: return h.haptics
         case .trackpadHapticStrength: return h.haptics && h.hapticStrength
         case .pasteRightAway, .paste: return h.clipboardRowsUnder
@@ -144,7 +148,7 @@ extension SettingsMenus {
         case .macKeyCommands: return h.macKeyCommands
         case .optionAsCommand: return h.optionAsCommand
         case .capsLock: return h.capsLock
-        case .controllerTrackpad: return h.controllerTrackpad
+        case .controllerTrackpad: return h.controllerTrackpad && h.picture
         case .pencilIgnoresFingers, .pencilSmoothing, .pencilOutline: return h.pencilRowsUnder
         case .syncNotices: return h.syncNotices
         case .syncOwnNotices: return h.syncNotices && h.syncOwnNotices
@@ -221,6 +225,8 @@ struct SettingsFavorites: Equatable {
         static func none(_ typed: String) -> String { let typed = typed.trimmingCharacters(in: .whitespaces); return String(localized: "No settings match “\(typed)”.") }
         /// For a setting of the first screen's own, looked for in the menu favorites are added from.
         static func always(_ title: String) -> String { String(localized: "\(title) is always on the first page.") }
+        /// For one that is there for now, as the trackpad's are in Trackpad Only.
+        static func now(_ title: String) -> String { String(localized: "\(title) is on the first page.") }
         /// Said as one is moved by its handle: "Mute, 2 of 5".
         static func place(_ title: String, _ at: Int, of count: Int) -> String { String(localized: "\(title), \(at) of \(count)") }
     }

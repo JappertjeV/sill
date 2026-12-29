@@ -58,6 +58,7 @@ CODE = [
     ("Laptop Keyboard on every iPhone", T, "case .laptop: return f.here.duo", "case .laptop: return true"),
     ("the clipboard on a Duo too", T, "return !f.here.duo && f.here.clipboard", "return f.here.clipboard"),
     ("the clipboard without its row", T, "return !f.here.duo && f.here.clipboard", "return !f.here.duo"),
+    ("the touch controller in Trackpad Only", T, "(f.here.picture ? [row(\"dpad\"", "(true ? [row(\"dpad\""),
     ("games with an older Mac", T, "case .games: return f.mac.games", "case .games: return true"),
     ("files without their row", T, "return f.mac.getFiles && f.here.getFiles", "return f.mac.getFiles"),
     ("Unlock without Face ID", T, "let unlocks = f.here.unlock && f.unlockName != nil", "let unlocks = f.here.unlock"),

@@ -116,6 +116,11 @@ MUTANTS = [
     ("G10 Quality found by the frames its note names", P, "filter { $0.contains(\" fps\") == (setting == .frameRate) }", "filter { _ in setting == .quality }"),
     ("G9 Add a Favorite half under the keyboard", P, "if addingFavorites, top != nil { DispatchQueue.main.async", "if false { DispatchQueue.main.async"),
     ("G8 every word found marked in a cut line", W, ".prefix(once ? 1 : .max)", ""),
+    # Trackpad Only.
+    ("T1 its two speeds over the stream too", F, "case .macTrackingSpeed, .tapDragSpeed: return !h.picture", "case .macTrackingSpeed, .tapDragSpeed: return true"),
+    ("T2 the touch controller in Trackpad Only", F, "case .soundKey, .appsKeyboard, .touchController: return h.picture", "case .soundKey, .appsKeyboard: return h.picture"),
+    ("T3 the first screen's found under a menu", S, "{ onFirstScreen ? nil : setting.menu }", "{ setting.menu }"),
+    ("T4 a favorite beside its own row", P, " && SettingsMenus.page(of: $0.row, h) != nil }", " }"),
 ]
 # The panel's text against rules.py: a switch that Settings draws and neither the search nor Favorites knows.
 RULES = [

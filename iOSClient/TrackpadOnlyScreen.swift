@@ -16,6 +16,7 @@ struct TrackpadOnlyScreen: View {
     @ObservedObject private var keyboardFrame = KeyboardFrameMonitor.shared
     @Environment(\.duoEnvironment) private var duoEnv
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var latched: KeyModifiers = []
     @State private var locked: KeyModifiers = []
@@ -31,6 +32,14 @@ struct TrackpadOnlyScreen: View {
     /// This phone's own laptop-pose widget layout (empty: use the Mac's Trackpad Shortcuts).
     @AppStorage(LaptopWidgetLayout.storageKey) private var widgetLayoutRaw = ""
     private var haptics: TrackpadHaptics { .shared }
+
+    #if DEBUG
+    /// DEBUG only, for the layout harness, as StreamScreen's: with Settings open, so it can be photographed in each pose.
+    init(client: StreamClient, settingsOpen: Bool = false) {
+        self.client = client
+        _settingsOpen = State(initialValue: settingsOpen)
+    }
+    #endif
 
     private var takers: Set<HardwareKeyboardPolicy.Taker> {
         var takers: Set<HardwareKeyboardPolicy.Taker> = []
@@ -77,7 +86,7 @@ struct TrackpadOnlyScreen: View {
                 keyboardTop: keyboardTop(geo, posture: posture),
                 keyRowVisible: keyRowShown
             )
-            let metrics: PortraitMetrics = TrackpadOnlyMode.wideKeys(width: geo.size.width) ? .regular : .compact
+            let metrics: PortraitMetrics = TrackpadOnlyMode.wideKeys(width: geo.size.width) ? .regular : .phone
             let widgets = laptopWidgets
             let feed = layout.arrangement == .laptop ? LaptopWidgetFeed.kinds(of: widgets) : []
             let covered = settingsOpen || pairingOverlay
@@ -94,7 +103,8 @@ struct TrackpadOnlyScreen: View {
                     HostSettingsPanel(client: client, close: { closeSettings(restoreKeyboard: true) },
                                       pairThisDevice: openPairingOverlay, bottomInset: bottomInset)
                         .frame(width: geo.size.width, height: geo.size.height)
-                        .transition(.opacity.lettingGo)
+                        .transition(settingsTransition(height: geo.size.height, topInset: geo.safeAreaInsets.top))
+                        .zIndex(1)
                 }
                 if pairingOverlay {
                     PairingOverlay(client: client, scannerMode: CodeScanner.currentMode,
@@ -169,27 +179,9 @@ struct TrackpadOnlyScreen: View {
 
         // Key row (in upper half for laptop pose; bottom/lifted elsewhere).
         if let keyRect = layout.keyRow {
-            KeyRow(metrics: metrics, keys: TrackpadOnlyMode.wideKeys(width: keyRect.width) ? .full : .phone,
-                   latched: $latched, locked: $locked, keyboardShown: keyboardShown,
-                   send: { sendKeys($0) },
-                   toggleKeyboard: { toggleKeyboard() },
-                   showSpotlight: true,
-                   // The Mac's own keys of a row the person made (KeyRowEditor); none that takes the picture, for there is none.
-                   mac: client.macKeys, tell: { client.tell($0) }, launch: { bringForward($0) })
-                .frame(width: keyRect.width, height: keyRect.height)
-                .position(x: keyRect.midX, y: keyRect.midY)
-        }
-
-        // Subtle bottom/pad hint (kept off vertical crease in Book pose).
-        if !keyboardShown, layout.hintFrame.width > 120 {
-            Text(TrackpadOnlyMode.hint)
-                .font(.footnote)
-                .foregroundStyle(Palette.muted.opacity(0.8))
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .frame(width: layout.hintFrame.width)
-                .position(x: layout.hintFrame.midX, y: layout.hintFrame.midY)
-                .allowsHitTesting(false)
+            keyRow(metrics, in: keyRect, keys: TrackpadOnlyMode.wideKeys(width: keyRect.width) ? .full : .phone,
+                   part: layout.trailingKeyRow == nil ? .whole : .leading)
+            if let rest = layout.trailingKeyRow { keyRow(metrics, in: rest, keys: .full, part: .trailing) }
         }
 
         // What a key of the row that the Mac does itself has to say (KeyRowMac.Notice), as over the picture.
@@ -210,6 +202,18 @@ struct TrackpadOnlyScreen: View {
         }
     }
 
+    private func keyRow(_ metrics: PortraitMetrics, in frame: CGRect, keys: KeyRow.Keys, part: KeyRow.Part) -> some View {
+        KeyRow(metrics: metrics, keys: keys, part: part,
+               latched: $latched, locked: $locked, keyboardShown: keyboardShown,
+               send: { sendKeys($0) },
+               toggleKeyboard: { toggleKeyboard() },
+               showSpotlight: true,
+               // The Mac's own keys of a row the person made (KeyRowEditor); none that takes the picture, for there is none.
+               mac: client.macKeys, tell: { client.tell($0) }, launch: { bringForward($0) })
+            .frame(width: frame.width, height: frame.height)
+            .position(x: frame.midX, y: frame.midY)
+    }
+
     // MARK: - What covers it, and the keyboard
 
     /// Settings takes the keyboard down, as StreamScreen's does: keys typed there are not the Mac's, and Esc is its Done.
@@ -218,14 +222,23 @@ struct TrackpadOnlyScreen: View {
         switcher.release()
         keyboardBeforeSettings = keyboardShown
         overlay.setKeyboard(shown: false)
-        withAnimation(.easeOut(duration: 0.2)) { settingsOpen = true }
+        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .settingsMove) { settingsOpen = true }
     }
 
     private func closeSettings(restoreKeyboard: Bool) {
         guard settingsOpen else { return }
-        withAnimation(.easeOut(duration: 0.2)) { settingsOpen = false }
+        withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .easeInOut(duration: SettingsPane.closeSeconds)) {
+            settingsOpen = false
+        } completion: {
+            if restoreKeyboard, !settingsOpen { AccessibilityNotification.ScreenChanged().post() }
+        }
         if restoreKeyboard, keyboardBeforeSettings { overlay.setKeyboard(shown: true) }
         keyboardBeforeSettings = false
+    }
+
+    /// Up from the bottom edge and back down there, as over the stream (StreamScreen's `settingsTransition`).
+    private func settingsTransition(height: CGFloat, topInset: CGFloat) -> AnyTransition {
+        (reduceMotion ? AnyTransition.opacity : MovedWhole.rising(SettingsPane.travel(height: height, topInset: topInset))).lettingGo
     }
 
     private func putAwayForOverlay() {
@@ -308,7 +321,7 @@ struct TrackpadOnlyScreen: View {
         let bluetooth = client.trackpadBluetoothState.ownsPointer
         return ZStack {
             Palette.trackpad
-            TrackpadDots().allowsHitTesting(false)
+            TrackpadOnlyFace(layout: layout, hint: !keyboardShown && layout.hintFrame.width > 120)
             TrackpadView(send: { sendPad($0, from: surface) },
                          setPointer: { _ in },
                          feed: { (nil, 0) },
@@ -568,10 +581,11 @@ struct TrackpadOnlyScreen: View {
                     }
                 }
             }
-            .padding(.horizontal, 6)
         }
-        .padding(.horizontal, 8)
+        // Its pills go under the bar's own round ends, not under a straight cut before them.
+        .contentMargins(.horizontal, 8, for: .scrollContent)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .background(Palette.bar.opacity(0.92), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
             .strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
@@ -667,5 +681,35 @@ extension TrackpadOnlyMode {
                 }
             }
         }
+    }
+}
+
+/// What is drawn on the pad: its dots and the hint, kept off the fold in the book pose (TrackpadOnlyLayout.hintFrame). The
+/// widget editor's preview draws it too.
+struct TrackpadOnlyFace: View {
+    let layout: TrackpadOnlyLayout
+    let hint: Bool
+    @State private var words = CGSize.zero
+
+    var body: some View {
+        let at = layout.hintFrame.offsetBy(dx: -layout.trackpad.minX, dy: -layout.trackpad.minY)
+        ZStack {
+            TrackpadDots(centered: true, hole: hint ? CGRect(x: at.midX - words.width / 2, y: at.midY - words.height / 2,
+                                                            width: words.width, height: words.height) : .null)
+            if hint {
+                ViewThatFits(in: .horizontal) {
+                    Text(TrackpadOnlyMode.hint).lineLimit(1)
+                    Text(TrackpadOnlyMode.hintLines).lineLimit(2).minimumScaleFactor(0.8)
+                }
+                .font(.footnote)
+                .foregroundStyle(Palette.muted.opacity(0.8))
+                .multilineTextAlignment(.center)
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { words = $0 }
+                .frame(width: max(0, at.width - 16))        // two lines before one that reaches the pad's edges
+                .position(x: at.midX, y: at.midY)
+            }
+        }
+        .frame(width: layout.trackpad.width, height: layout.trackpad.height)
+        .allowsHitTesting(false)
     }
 }
