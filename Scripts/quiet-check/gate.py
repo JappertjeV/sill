@@ -14,6 +14,8 @@ SILL_TEST_NO_ROUTER, SILL_TEST_NO_SCREEN, SILL_TEST_LOCK_IGNORE_MAC), whose test
      moment of the last one; the picture goes on throughout.
   4  two devices, one leaves its app: the capture runs on for the other. The other is muted too: it stops. Unmuted, the start
      fails, and it is tried again 10 s after, as every start is (AudioSourceRule).
+   5  two devices' window strips (kind 65's `thumbnails`): the Mac says it takes no thumbnails once neither shows one, and takes
+      them again as one shows, or as a device joins. No screen here, so no thumbnail is taken either way.
 The exit status is the number of failed gates. usage: gate.py ROOT OUT"""
 import json, os, re, signal, socket, struct, subprocess, sys, threading, time
 
@@ -134,7 +136,7 @@ try:
 finally:
     host.stop()
 log = host.text()
-gate("its window list says deviceTakes 1", bool(d.lists) and d.lists[-1].get("deviceTakes") == 1)
+gate("its window list says deviceTakes 2", bool(d.lists) and d.lists[-1].get("deviceTakes") == 2)
 gate("the tone's first three seconds come", len(d.packets(t0 + 0.5, t0 + 2.5)) in range(190, 211), len(d.packets(t0 + 0.5, t0 + 2.5)))
 gate("ten seconds of the silence come", len(d.packets(t0 + 3.5, t0 + 12.5)) in range(885, 916), len(d.packets(t0 + 3.5, t0 + 12.5)))
 gate("then no sound at all", len(d.packets(t0 + 13.3, t0 + 22.9)) == 0, len(d.packets(t0 + 13.3, t0 + 22.9)))
@@ -247,7 +249,29 @@ gate("…and to the other beside it", len(new.packets(t0 + 12, t0 + 22)) in rang
 gate("…with no segment started", not any(p[4] for p in old.packets(t0 + 1, t0 + 22)))
 gate("it leaves: the other's rest begins at once", len(new.packets(gone + 0.5, gone + 4)) == 0, len(new.packets(gone + 0.5, gone + 4)))
 was = old.bytes(t0 + 12, t0 + 22, AUDIO) / 10, len(old.packets(t0 + 12, t0 + 22)) / 10
-for name in ("rests", "older", "idle", "refused"):
+
+# 5: the window strips of two devices.
+host = Host("strips", {})
+def strips(): return re.findall(r"^Window thumbnails: (none taken|taken again)", host.text(), re.M)
+try:
+    a, b = Device(host.port, "strip-a", True), Device(host.port, "strip-b", True)
+    seen = []
+    def step(who, body):
+        if who: who.send(TAKES, body)
+        time.sleep(0.5); seen.append(strips())
+    time.sleep(1); step(a, {"thumbnails": False})
+    step(b, {"thumbnails": False}); step(b, {}); step(b, {"thumbnails": False})
+    c = Device(host.port, "strip-c", False); step(None, None)
+    c.close(); step(None, None)
+    a.close(); b.close()
+finally:
+    host.stop()
+gate("one of two devices hides its strip: thumbnails go on", seen[0] == [], seen[0])
+gate("both do: none taken", seen[1] == ["none taken"], seen[1])
+gate("one shows it again: taken", seen[2][1:] == ["taken again"], seen[2])
+gate("an older device joins two that hide theirs: taken", seen[4][2:] == ["none taken", "taken again"], seen[4])
+gate("…and leaves: none", seen[5][4:] == ["none taken"], seen[5])
+for name in ("rests", "older", "idle", "refused", "strips"):
     gate(f"{name}: the host never used the hardware encoder", "hardware HEVC" not in open(os.path.join(OUT, f"{name}.log")).read())
 print(f"A silent minute's sound: {60 * was[1]:.0f} messages and {60 * was[0] / 1000:.0f} kB before, {60 * quiet[1]:.0f} and {60 * quiet[0] / 1000:.0f} kB now.")
 print(f"A device whose person left: {awayBefore / 1000:.1f} kB/s before, {awayAfter / 1000:.2f} kB/s now (the test pattern's picture and tone).")

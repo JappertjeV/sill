@@ -3718,6 +3718,12 @@ struct TextScaleControl: View {
 
 // MARK: - Window thumbnails
 
+extension EnvironmentValues {
+    /// The strip in this part of the screen is laid out but not drawn (tucked away, behind a stand-in, under the phone's
+    /// drawer): it takes no thumbnails from the Mac (StreamClient.strip).
+    @Entry var stripOutOfSight = false
+}
+
 /// The live window thumbnails. Defaults are the roomy top bar's numbers; the compact bars are
 /// tighter (92×58 gap 14 fade 88%, and 80×50 radius 8 gap 12 with a 22 pt badge on the outer
 /// display), so every size travels as a parameter and the thumbnail, its badge and its active halo
@@ -3770,6 +3776,8 @@ struct WindowStrip: View {
     static func tourBand(pad: CGFloat) -> EdgeInsets {
         EdgeInsets(top: max(0, pad - 5), leading: 0, bottom: max(0, pad - 6), trailing: 0)
     }
+    @Environment(\.stripOutOfSight) private var outOfSight
+    @State private var stripID = UUID()
     @State private var lifted: UInt32? = nil
     @State private var liftOffset: CGFloat = 0
     @State private var liftStartIndex = 0
@@ -3827,7 +3835,9 @@ struct WindowStrip: View {
                 client.persistWindowOrder()
             }
         }
-        .onDisappear { lifted = nil; liftOffset = 0 }
+        .onAppear { client.strip(stripID, inSight: !outOfSight) }
+        .onChange(of: outOfSight) { _, now in client.strip(stripID, inSight: !now) }
+        .onDisappear { lifted = nil; liftOffset = 0; client.strip(stripID, inSight: false) }
         #if DEBUG
         // Harness: `-SillWindowMenu 1` opens the first window's submenu at launch, `-SillWindowMenu N` the Nth's.
         .onAppear {

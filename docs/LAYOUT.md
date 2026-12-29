@@ -207,7 +207,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   following a device's keyboard (#482, `InputEvent.inputSource`): the window list's
   `inputSource` from which a Mac takes it (`generation` 1, `macTakes`) and what a language
   tag may be on the wire (`tag`); pure, checked by `Tests/checks/protocol`. `DeviceTakes.swift` — what a device takes of the stream now (kind 65: no
-  sound, no picture, or everything); pure, `Tests/checks/compatibility`. `Audio.swift` — the Mac's sound
+  sound, no picture, no window thumbnails, or everything); pure, `Tests/checks/compatibility`. `ThumbnailPolicy.swift` — whether anyone
+  sees the window strip, on the Mac and on a device, and the bytes a device keeps of its thumbnails; pure, checked by
+  `Tests/checks/thumbnail-demand`. `Audio.swift` — the Mac's sound
   (kind 43, host → device; 29 to 31 and 33 to 42 are PR #66's):
   `AudioMessage`, type 1 a JSON `AudioFormat` (codec, rate, channels, packet
   size, priming, bitrate, epoch, cookie, what it is of), type 2 binary
