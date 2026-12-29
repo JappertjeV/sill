@@ -430,3 +430,21 @@ disconnect." It is the first thing in the first screen's list, under the search 
 level with the field on the right), in room of its own, once. Settings decides as it opens, never while it is open, and begins at
 its top then. As the offer goes the rows glide up to its place. On a screen under 520 pt tall it is one line. The tour itself:
 docs/first-run-walkthrough-plan.md, "The tour of Settings, for 0.8".
+
+## In Trackpad Only (2026-12-29, branch `fix/trackpad-only-settings`)
+
+Jasper, 2026-12-29, of Settings over Trackpad Only on the iPhone Duo: "It looks so weird and bad." It was the stream's Settings with
+rows switched off under it: a page that began with Quality, Resolution and Frame Rate for a picture that is not there, and the
+trackpad's own rows, a card and a note each, at the end of a menu.
+
+- **The first screen is the trackpad's**: Trackpad Speed, Mac Tracking Speed, Double-Tap Drag Speed and Trackpad Haptics in one card
+  with one note, then Show Picture in Full Screen's place, then Favorites and the menus as ever. Under the Mac's name stands
+  "Trackpad Only · Wi-Fi", not the figures of a stream.
+- **What needs a picture is not there** (`SettingsMenus.ofThePicture`), nor a menu that would be empty without it. The host sends
+  such a device neither picture nor sound, so Sound's rows go too. All of it is back with the picture; nothing stored changes.
+- **Each setting in one place**: what is on the first screen is on no menu's page there, is no favorite beside itself, and the search
+  says the Mac's name over it, as over the stream's own four.
+- **Over the stream** Touch and Trackpad is as it was, without Mac Tracking Speed and Double-Tap Drag Speed: they act in Trackpad Only
+  alone, so they show there alone.
+- **It opens and closes as over the stream**: up from the bottom edge and back, a fade with Reduce Motion.
+- The rule is pure: `Here.picture`, `Tests/checks/settings-menus` and `settings-favorites`.
