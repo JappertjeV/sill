@@ -150,6 +150,28 @@ extension PictureSmoothing {
     }
 }
 
+// MARK: - One pass or two
+
+extension PictureSmoothing {
+    /// How MetalStreamRenderer draws a frame: `one` pass, from the decoded picture straight into the drawable, with the
+    /// filter it carries (`nearest` or `bilinear`); or `two`, across into an `.rgba16Float` texture and down from there
+    /// (`Plan`), 8 bytes a pixel written and read back for every frame.
+    enum Passes: Equatable { case one(Filter), two }
+
+    /// One pass where it draws what the two would. None: the nearest pixel, at any scale. A picture drawn one for one on
+    /// whole pixels: every filter weighs the pixel itself 1 and the others 0, so the nearest pixel is all of them. Low
+    /// (bilinear) where the picture shrinks in neither direction: the two passes are one blend of 2 × 2 pixels. Where it
+    /// shrinks, Low widens its reach so that fine detail averages instead of aliasing (`resample`), which takes both
+    /// passes, as Medium and High always do.
+    static func passes(_ filter: Filter, plan: Plan, sourceWidth: Int, sourceHeight: Int) -> Passes {
+        let p = plan.picture, width = CGFloat(sourceWidth), height = CGFloat(sourceHeight)
+        let oneForOne = p.width == width && p.height == height && p.minX == p.minX.rounded() && p.minY == p.minY.rounded()
+        if filter == .nearest || oneForOne { return .one(.nearest) }
+        if filter == .bilinear, p.width >= width, p.height >= height { return .one(.bilinear) }
+        return .two
+    }
+}
+
 // MARK: - Which layer gets the frames
 
 extension PictureSmoothing {
@@ -278,6 +300,11 @@ extension PictureSmoothing {
             (CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0),
              CGPoint(x: CGFloat(x0), y: picture.minY),
              CGSize(width: CGFloat(x1 - x0), height: picture.height))
+        }
+
+        /// The only pass, where one will do (`passes`): the second pass's viewport, and the picture's own rectangle.
+        func only() -> (viewport: CGRect, origin: CGPoint, size: CGSize) {
+            (CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0), picture.origin, picture.size)
         }
 
         /// Where a pass's output pixel `i` (its centre `i + 0.5`) samples the source, in source pixels, as the
