@@ -754,6 +754,12 @@ check(TrackpadTapDrag.gap(nil) == 0.3 && TrackpadTapDrag.gap("0.5") == 0.3,
 check(TrackpadTapDrag.gap(NSNumber(value: 0.05)) == 0.15 && TrackpadTapDrag.gap(NSNumber(value: 5)) == 0.9
       && TrackpadTapDrag.gap(NSNumber(value: Double.nan)) == 0.3,
       "out-of-range and non-finite gaps clamp or fall back")
+// Double-Tap Drag Speed's slider: the hare on the right, as on Trackpad Speed's.
+check(TrackpadTapDrag.position(0.9) == 0 && TrackpadTapDrag.position(0.15) == 1 && TrackpadTapDrag.gap(position: 0) == 0.9 && TrackpadTapDrag.gap(position: 1) == 0.15
+      && stride(from: 0.0, through: 1, by: 0.05).allSatisfy { abs(TrackpadTapDrag.position(TrackpadTapDrag.gap(position: $0)) - $0) < 0.02 },
+      "the drag speed's slider: slower on the left, faster on the right, and back to the same place")
+check(TrackpadTapDrag.stepped(0.3, faster: true) == 0.25 && TrackpadTapDrag.stepped(0.3, faster: false) == 0.35
+      && TrackpadTapDrag.stepped(0.15, faster: true) == 0.15 && TrackpadTapDrag.stepped(0.9, faster: false) == 0.9, "a step of it by VoiceOver, within its ends")
 check(TrackpadTapDrag.label(0.3) == "300 ms" && TrackpadTapDrag.label(0.15) == "150 ms",
       "the row shows the gap in milliseconds")
 // Mac Tracking Speed: Apple's HIDAccelCurves parametric curve at tracking speed 1.0 (96 * f(v) Mac points/s

@@ -484,7 +484,7 @@ check("nor made twice to see whether they fit, once they are known to scroll",
       panel.contains("if offersTour || screen.place.start(screen.scrolling(scroll)).scrolls {\n            scrolling\n        } else {\n            ViewThatFits(in: .vertical) {"))
 check("a menu's place noted as it opens, the page's own begun afresh", panel.contains("firstPlace.opens(p)\n        pagePlace.forget()\n")
       && panel.contains("        jump = 1\n        withAnimation(pageMotion) { page = p }"))
-check("the first screen's place kept for as long as this device stays connected", pager.contains("kept.connected == client.connectedAt { return kept.keeper }"))
+check("the first screen's place kept for as long as this device stays connected", pager.contains("kept.connected == client.connectedAt, kept.trackpadOnly == client.trackpadOnly { return kept.keeper }"))
 check("the looks asked in one place each", panel.contains("let look = SettingsLook.shown") && panel.contains("let notes = SettingsLook.shown.notes")
       && panel.contains("SettingsLook.shown.fullScreenNote(whole: FullScreenPolicy.Copy.footnote)"))
 check("a menu's line the first that fits here, measured again as the text grows, and read whole",

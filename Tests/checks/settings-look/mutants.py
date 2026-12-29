@@ -96,7 +96,7 @@ MUTANTS = [
     ("E21 the rows scrolled to their place as Settings comes up", G, "        if Self.canBegin, starts.begins { return }\n", ""),
     ("E22 the scroll view not made at its place", P, "            .settingsStart(screen)\n", ""),
     ("E23 the rows made twice at each opening", P, "if offersTour || screen.place.start(screen.scrolling(scroll)).scrolls {", "if false {"),
-    ("E12 the place kept into another connection", G, "if let kept = sessions[id], kept.connected == client.connectedAt { return kept.keeper }", "if let kept = sessions[id] { return kept.keeper }"),
+    ("E12 the place kept into another connection", G, "if let kept = sessions[id], kept.connected == client.connectedAt, kept.trackpadOnly == client.trackpadOnly { return kept.keeper }", "if let kept = sessions[id] { return kept.keeper }"),
     ("E13 the title's gap by hand", G, "private var gap = SettingsPane.titleGap", "private var gap: CGFloat = 2"),
     ("E14 the title cut to one line", G, ".lineLimit(2)\n                    .fixedSize(horizontal: false, vertical: true)", ".lineLimit(1)"),
     ("E18 a page gone back from keeping the first screen's touches", G, "identity: Standing(x: 0))).lettingGo", "identity: Standing(x: 0)))"),
