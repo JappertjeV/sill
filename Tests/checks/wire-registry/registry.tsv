@@ -87,6 +87,8 @@ kind	64	textFocus	main	main	gated: hello.textFocus, list.textFocus
 kind	65	deviceTakes	main	main	gated: list.deviceTakes
 kind	66	identityProof	claimed	#666 pqc-identity	gated: hello.pqIdentity, list.pqIdentity
 kind	67	macKey	claimed	#763 key-row-mac-keys	gated: WindowList.macKeys
+kind	68	trackpadBluetooth	claimed	JappertjeV/sill#12 trackpad-only	gated: WindowList.trackpadBluetooth
+kind	69	widgets	claimed	JappertjeV/sill#12 trackpad-only	gated: Hello.widgets, WindowList.widgets
 held	250	-	never	the checks' mutants renumber kinds onto these (docs/audio-plan.md §3.1)	
 held	251	-	never	the checks' mutants renumber kinds onto these (docs/audio-plan.md §3.1)	
 held	252	-	never	the checks' mutants renumber kinds onto these (docs/audio-plan.md §3.1)	
@@ -127,9 +129,12 @@ number	SyncPolicy.current	2	main	main
 number	SyncPolicy.generation	1	main	main	
 number	TextFocus.generation	1	main	main	
 number	TextFocus.placesGeneration	2	claimed	#774 ios-suggestions	
+number	TrackpadBluetooth.generation	1	claimed	JappertjeV/sill#12 trackpad-only	
 number	TrackpadGesture.generation	1	0.4.0	main	
+number	TrackpadOnly.generation	1	claimed	JappertjeV/sill#12 trackpad-only	
 number	UnlockTyping.followsGeneration	2	main	main	
 number	UnlockTyping.generation	2	main	main	
+number	Widgets.generation	1	claimed	JappertjeV/sill#12 trackpad-only	
 field	AppDates.dates	[String: Double]	main	main	skipped
 field	AppDates.of	String	main	main	skipped
 field	AppDates.system	[String]?	main	main	skipped
@@ -284,8 +289,10 @@ field	ConnectionTestWire.Ask.test	Int?	main	main	skipped
 field	CursorKind.standard	Bool?	0.7.0	main	skipped
 field	DesktopDisplays.Named.stop	String	claimed	#765 virtual-by-name	gated
 field	DeviceTakes.picture	Bool?	main	main	skipped
+field	DeviceTakes.resting	Bool?	claimed	JappertjeV/sill#12 trackpad-only	skipped
 field	DeviceTakes.sound	Bool?	main	main	skipped
 field	DeviceTakes.thumbnails	Bool?	claimed	#9 of JappertjeV/sill perf/on-demand-thumbnails	gated: list.deviceTakes 2 or more
+field	DeviceTakes.trackpadOnly	Bool?	claimed	JappertjeV/sill#12 trackpad-only	gated: WindowList.trackpadPointer
 field	DictatedBreak.after	String?	claimed	#774 ios-suggestions	skipped
 field	DictatedBreak.answer	Int?	main	main	skipped
 field	DictatedBreak.ask	Int?	main	main	skipped
@@ -360,6 +367,8 @@ field	Hello.soundRests	Int?	main	main	skipped
 field	Hello.stats	Int?	main	main	skipped
 field	Hello.sync	Int?	main	main	skipped
 field	Hello.textFocus	Int?	main	main	skipped
+field	Hello.trackpadOnly	Int?	claimed	JappertjeV/sill#12 trackpad-only	skipped
+field	Hello.widgets	Int?	claimed	JappertjeV/sill#12 trackpad-only	skipped
 field	HostSettingsChange.bitrate	Int?	0.3.0	main	floor
 field	HostSettingsChange.captureScale	Double?	0.3.0	main	floor
 field	HostSettingsChange.directWireless	Bool?	0.3.0	main	floor
@@ -383,10 +392,12 @@ field	HostSettingsState.hdr	HDRState?	main	main	skipped
 field	HostSettingsState.link	LinkReport?	0.5.1	main	skipped
 field	HostSettingsState.microphone	MicrophoneState?	main	main	skipped
 field	HostSettingsState.persistent	Bool	0.3.0	main	floor
+field	HostSettingsState.pointerDisplayWidth	Double?	claimed	JappertjeV/sill#12 trackpad-only	skipped
 field	HostSettingsState.sessionPaired	Bool?	0.6.0	main	skipped
 field	HostSettingsState.settings	StreamSettings	0.3.0	main	floor
 field	HostSettingsState.softwareEncoder	Bool	0.3.0	main	floor
 field	HostSettingsState.stream	RunningStream?	0.3.0	main	floor
+field	HostSettingsState.trackpadDeck	[String]?	claimed	JappertjeV/sill#12 trackpad-only	skipped
 field	HostSettingsState.unchosen	[String]?	claimed	#726 first-run-desktop	skipped
 field	HostSettingsState.virtualDesktopState	VirtualDesktopState?	0.7.0	main	skipped
 field	HostSettingsState.virtualDisplayAvailable	Bool	0.3.0	main	floor
@@ -531,6 +542,11 @@ field	RunningStream.width	Int	0.3.0	main	floor
 field	SignedMacInfo.info	String	0.3.0	main	floor
 field	SignedMacInfo.key	String	0.3.0	main	floor
 field	SignedMacInfo.sig	String	0.3.0	main	floor
+field	SpotifyWireState.album	String?	claimed	JappertjeV/sill#12 trackpad-only	skipped
+field	SpotifyWireState.artist	String?	claimed	JappertjeV/sill#12 trackpad-only	skipped
+field	SpotifyWireState.artwork	String?	claimed	JappertjeV/sill#12 trackpad-only	skipped
+field	SpotifyWireState.status	String	claimed	JappertjeV/sill#12 trackpad-only	skipped
+field	SpotifyWireState.track	String?	claimed	JappertjeV/sill#12 trackpad-only	skipped
 field	StatsAsk.stop	Bool?	main	main	skipped
 field	StreamSettings.bitrate	Int	0.3.0	main	floor
 field	StreamSettings.captureScale	Double	0.3.0	main	floor
@@ -569,6 +585,10 @@ field	TouchFrame.Finger.x	Double	main	main	skipped
 field	TouchFrame.Finger.y	Double	main	main	skipped
 field	TouchFrame.on	Bool?	main	main	skipped
 field	TouchFrame.touches	[Finger]?	main	main	skipped
+field	TrackpadBluetooth.Control.action	Action	claimed	JappertjeV/sill#12 trackpad-only	skipped
+field	TrackpadBluetooth.Control.id	UUID	claimed	JappertjeV/sill#12 trackpad-only	skipped
+field	TrackpadBluetooth.Control.key	Data?	claimed	JappertjeV/sill#12 trackpad-only	skipped
+field	TrackpadBluetooth.Control.message	String?	claimed	JappertjeV/sill#12 trackpad-only	skipped
 field	TrackpadGesture.fingers	Int?	0.4.0	main	skipped
 field	TrackpadGesture.gesture	String	0.4.0	main	skipped
 field	UnlockAnswer.follow	String?	main	main	skipped
@@ -596,6 +616,14 @@ field	VirtualDesktopState.matchesDevice	Bool?	main	main	skipped
 field	VirtualDesktopState.note	String?	0.7.0	main	skipped
 field	VirtualDesktopState.shown	Bool	0.7.0	main	skipped
 field	VirtualDesktopState.size	String?	0.7.0	main	skipped
+field	WidgetCommand.kinds	[String]?	claimed	JappertjeV/sill#12 trackpad-only	skipped
+field	WidgetCommand.muted	Bool?	claimed	JappertjeV/sill#12 trackpad-only	skipped
+field	WidgetCommand.spotify	String?	claimed	JappertjeV/sill#12 trackpad-only	skipped
+field	WidgetCommand.subscribe	Bool?	claimed	JappertjeV/sill#12 trackpad-only	skipped
+field	WidgetCommand.volume	Double?	claimed	JappertjeV/sill#12 trackpad-only	skipped
+field	WidgetState.muted	Bool?	claimed	JappertjeV/sill#12 trackpad-only	skipped
+field	WidgetState.spotify	SpotifyWireState?	claimed	JappertjeV/sill#12 trackpad-only	skipped
+field	WidgetState.volume	Double?	claimed	JappertjeV/sill#12 trackpad-only	skipped
 field	WindowCommand.action	Action	0.3.0	main	floor
 field	WindowCommand.id	UInt32	0.3.0	main	floor
 field	WindowInfo.appName	String	0.3.0	main	floor
@@ -649,7 +677,10 @@ field	WindowList.specialKeys	Int?	main	main	skipped
 field	WindowList.stats	Int?	main	main	skipped
 field	WindowList.sync	Int?	main	main	skipped
 field	WindowList.textFocus	Int?	main	main	skipped
+field	WindowList.trackpadBluetooth	Int?	claimed	JappertjeV/sill#12 trackpad-only	skipped
+field	WindowList.trackpadPointer	Int?	claimed	JappertjeV/sill#12 trackpad-only	skipped
 field	WindowList.unlockTyping	Int?	main	main	skipped
+field	WindowList.widgets	Int?	claimed	JappertjeV/sill#12 trackpad-only	skipped
 field	WindowList.windows	[WindowInfo]	0.3.0	main	floor
 case	InputEvent.inputSource	(language: String?)	main	main	gated: list.inputSource
 case	InputEvent.combination	(character: String, modifiers: UInt64)	claimed	key-row-join	gated: WindowList.combinations
@@ -661,6 +692,7 @@ case	InputEvent.scroll	(x: Double, y: Double, dx: Double, dy: Double)	0.3.0	main
 case	InputEvent.scrollGesture	(ScrollPhase, x: Double, y: Double, reversed: Bool? = nil)	0.3.0	main	floor
 case	InputEvent.specialKey	(name: String, modifiers: UInt64)	main	main	gated: list.specialKeys
 case	InputEvent.text	(String)	0.3.0	main	floor
+case	InputEvent.trackpadMove	(dx: Double, dy: Double)	claimed	JappertjeV/sill#12 trackpad-only	gated: WindowList.trackpadPointer
 case	PadStatus.State.full		main	main	born with its enum
 case	PadStatus.State.locked		main	main	born with its enum
 case	PadStatus.State.notReady		main	main	born with its enum
@@ -683,6 +715,9 @@ case	ScrollPhase.momentumEnded		0.3.0	main	floor
 case	StreamSource.desktop		0.3.0	main	floor
 case	StreamSource.none		0.3.0	main	floor
 case	StreamSource.window	(UInt32)	0.3.0	main	floor
+case	TrackpadBluetooth.Control.Action.offer		claimed	JappertjeV/sill#12 trackpad-only	gated: WindowList.trackpadBluetooth
+case	TrackpadBluetooth.Control.Action.request		claimed	JappertjeV/sill#12 trackpad-only	gated: WindowList.trackpadBluetooth
+case	TrackpadBluetooth.Control.Action.stop		claimed	JappertjeV/sill#12 trackpad-only	gated: WindowList.trackpadBluetooth
 case	UnlockTyping.Follow.stillLocked		main	main	born with its enum
 case	UnlockTyping.Follow.unlocking		main	main	born with its enum
 case	UnlockTyping.Result.capsLock		main	main	born with its enum
@@ -695,6 +730,7 @@ case	UnlockTyping.Result.typed		main	main	born with its enum
 case	UnlockTyping.Result.unlocked		main	main	born with its enum
 case	UnlockTyping.Result.untypable		main	main	born with its enum
 case	WindowCommand.Action.close		0.3.0	main	floor
+case	WindowCommand.Action.focus		claimed	JappertjeV/sill#12 trackpad-only	gated: WindowList.trackpadPointer
 case	WindowCommand.Action.fullScreen		0.3.0	main	floor
 case	WindowCommand.Action.minimize		0.3.0	main	floor
 key	Sill.appsKeyboard	HardwareKeyboardPolicy.swift, HostSettingsPanel.swift	main	main	
@@ -807,6 +843,13 @@ key	bringWindowsFill	HostSettingsPanel.swift	main	main
 key	bringWindowsToDesktop	HostSettingsPanel.swift, StreamClient.swift	main	main	
 key	bringWindowsToDesktopSeeded	HostSettingsPanel.swift, StreamClient.swift	main	main	
 key	debugMode	HostSettingsPanel.swift, MoveCount.swift	claimed	#678 debug-mode	
+key	Sill.trackpadHaptics	HostSettingsPanel.swift, TrackpadHapticPolicy.swift	claimed	JappertjeV/sill#12 trackpad-only	
+key	Sill.trackpadHapticStrength	HostSettingsPanel.swift, TrackpadHapticPolicy.swift	claimed	JappertjeV/sill#12 trackpad-only	
+key	Sill.trackpadLaptopWidgets	LaptopWidgetEditor.swift, LaptopWidgetLayout.swift, TrackpadOnlyScreen.swift	claimed	JappertjeV/sill#12 trackpad-only	
+key	Sill.trackpadMacTracking	HostSettingsPanel.swift, TrackpadMotion.swift	claimed	JappertjeV/sill#12 trackpad-only	
+key	Sill.trackpadOnly	TrackpadOnlyMode.swift	claimed	JappertjeV/sill#12 trackpad-only	
+key	Sill.trackpadOnlyMacs	TrackpadOnlyMode.swift	claimed	JappertjeV/sill#12 trackpad-only	
+key	Sill.trackpadTapDragGap	HostSettingsPanel.swift, TrackpadMotion.swift	claimed	JappertjeV/sill#12 trackpad-only	
 key	startOnVirtualDesktop	HostSettingsPanel.swift, StreamClient.swift	main	main	
 key	statsForNerds	HostSettingsPanel.swift, MoveCount.swift, StreamScreen.swift	main	main	
 key	statsForNerdsSize	StatsOverlay.swift	main	main	
@@ -884,6 +927,7 @@ mackey	shortcutsByDevices	HostSettings: Devices Can Run Your Shortcuts	claimed	#
 mackey	showPairingWindowToScreenSharing	HostSettings.swift	0.6.0	main	
 mackey	syncFolder	HostSettings.swift	main	main	
 mackey	terminalPairing	HostSettings.swift	main	main	
+mackey	trackpadDeck	HostSettings.swift	claimed	JappertjeV/sill#12 trackpad-only	
 mackey	unlockByDevices	HostSettings.swift	main	main	
 mackey	updateCheck	HostSettings.swift	0.3.0	main	
 mackey	virtualDesktop	HostSettings.swift	0.7.0	main	

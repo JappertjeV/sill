@@ -24,7 +24,7 @@ def failures(read):
              for s, k, e in [("arrowKeys", "arrowKeys", ", slots: [.phone]"), ("functionKeys", "functionKeys", ""), ("soundKey", "soundKey", "")]))
     rule("Settings opens the editor", "MenuRow(title: KeyRowCopy.title, lines: [KeyRowCopy.rowNote])" in panel and "KeyRowEditor(client: client" in panel)
     rule("the editor over Bar and Keys, in Settings' own pager: its swipe back, and nothing under it goes back meanwhile",
-         "if page == .bar {" in panel and "covered: !deep.isEmpty || keyRowShown || tourRun != nil)" in panel and "if keyRowShown {\n            withAnimation(pageMotion) { keyRowShown = false }\n            return" in panel)
+         "if page == .bar {" in panel and "covered: !deep.isEmpty || editing || tourRun != nil)" in panel and "private var editing: Bool { keyRowShown || widgetEditorOpen }" in panel and "if keyRowShown {\n            withAnimation(pageMotion) { keyRowShown = false }\n            return" in panel)
     rule("the row and the editor go by what this Mac says it does now", own.count("macDoes: KeyRowMac.does(mac.offered))") == 1 and editor.count("macDoes: KeyRowMac.does(mac.offered))") == 1
          and "macDoes: " not in row and row.count("mac: client.macKeys, tell: { client.tell($0) },") == 2 and "mac: client.macKeys, fold: duoFold" in panel)
     rule("Sleep is held: a finger's tap only says so", "guard sleepHold.activated([], at: ProcessInfo.processInfo.systemUptime) else { return }\n        guard UIAccessibility.isVoiceOverRunning" in own

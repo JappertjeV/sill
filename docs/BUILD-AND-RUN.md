@@ -1355,7 +1355,7 @@ a session, `unsent: …` (UnsentInput: off the picture, a palm, no session, a vi
 | `in.revoked` | From a device this Mac no longer serves. |
 | `in.locked` | Refused by the lock: who sent it may not type now. A line a minute. |
 | `lock.refused` | A pick, a launch, a menu item or a gesture refused by the lock. A line a minute. |
-| `in.noPlace` | Nothing streams, so it had nowhere to land. |
+| `in.noPlace` | Nothing streams, so it had nowhere to land; or it was on its way as Trackpad Only came or went, or as its Bluetooth took over. |
 | `in.away` | The window that streams is on no screen now; or, for a touch, it only brought a window forward (with `touch.covered` or `touch.held`). |
 | `in.switched` | Held for an app coming forward when another source was picked. |
 | `in.noAccessibility` | Sill has no Accessibility: macOS drops what it posts, though `in.pointer` still counts it. A line every 30 s. |

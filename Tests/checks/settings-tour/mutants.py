@@ -27,7 +27,7 @@ RULES = [
     ("a second place that writes what is stored", H, "        SettingsTourStore.keep(.started)\n", "        SettingsTourStore.keep(.started)\n        UserDefaults.standard.set(2, forKey: SettingsTourPolicy.key)\n"),
     ("the rows under a card still touched", H, "                .allowsHitTesting(tourRun == nil)\n", ""),
     ("back goes back under a card", H, "guard page != nil, tourRun == nil else", "guard page != nil else"),
-    ("no row in About and Help", H, "            one(.settingsTour)\n            RowDivider()\n", ""),
+    ("no row in About and Help", H, "            one(.settingsTour)\n", ""),
     ("it starts over what a search found", H, "        sought = \"\"\n        landing = nil\n", "        landing = nil\n"),
     ("taken, and offered again", H, "        SettingsTourStore.keep(.started)\n", ""),
     ("Set Up Sill that only closes", H, "setUp: { endSettingsTour(); setUpAgain() }", "setUp: endSettingsTour"),

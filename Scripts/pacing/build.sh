@@ -129,6 +129,10 @@ side() {
     if [ -f "$pkg/Sources/Harness/KeyframeInterval.swift" ]; then
         defines="${defines:+$defines, }.define(\"KEYFRAME_INTERVAL\")"
     fi
+    # One that tells which devices are only a trackpad (issue #551) says so with each count and each arrival.
+    if grep -q 'var onTrackpadOnlyChanged' "$pkg/Sources/Harness/StreamServer.swift"; then
+        defines="${defines:+$defines, }.define(\"TRACKPAD_ONLY\")"
+    fi
     if grep -q 'var weakLink: TestLinkShape' "$pkg/Sources/Harness/StreamServer.swift"; then
         defines="${defines:+$defines, }.define(\"TEST_LINK\")"
     fi

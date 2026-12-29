@@ -67,7 +67,7 @@ enum MacTrust {
         // shows the picture at, whether it keeps up, a picture that has to start again, the Mac's own figures, whether its text fields bring up the keyboard here, a
         // Connection Test's steps and padding (figures alone: ConnectionTest.Report has no name), and, for the Apps list sorted by one, a date of its apps;
         // and whether it takes the picture and the sound now.
-        case .hello, .viewport, .ping, .clientStats, .keyframeRequest, .macStats, .textFocus, .connectionTest, .appDates, .deviceTakes:
+        case .hello, .viewport, .ping, .clientStats, .keyframeRequest, .macStats, .textFocus, .connectionTest, .appDates, .deviceTakes, .widgets:
             return .any
         // Text or an image only from the person's tap on Paste. The subscription goes to a proven Mac alone
         // (StreamClient.updateClipboardSubscription), since its copies are heard from no other (`into`).
@@ -78,8 +78,9 @@ enum MacTrust {
         // an address) was kept here for the person's own Mac.
         case .identityProof, .macKey:
             return .proven
-        // This device's own: the password it keeps for its Mac, its camera and microphone, its files and folder.
-        case .unlockTyping, .camera, .microphone, .fileTransfer, .fileChunk:
+        // This device's own: the password it keeps for its Mac, its camera and microphone, its files and folder; and the request
+        // to move its trackpad input onto Bluetooth, which only its own Mac may answer.
+        case .unlockTyping, .camera, .microphone, .fileTransfer, .fileChunk, .trackpadBluetooth:
             return .proven
         // Pairing has a connection of its own; the rest only a Mac sends.
         case .pairRequest, .pairResult, .parameterSets, .frame, .windowList, .thumbnail, .appIcon, .appList, .pong, .tick,
@@ -93,7 +94,7 @@ enum MacTrust {
         switch kind {
         // The picture, its sound, its pointer and what the switcher and the menus show: shown, played, never kept.
         case .parameterSets, .frame, .audio, .windowList, .thumbnail, .appIcon, .appList, .appDates, .cursorShape, .cursorKind,
-             .macPointer, .macMenu, .macStats, .textFocus, .connectionTest, .pong, .tick:
+             .macPointer, .macMenu, .macStats, .textFocus, .connectionTest, .pong, .tick, .widgets:
             return .any
         // The proof of its post-quantum identity: it can come before the main thread has said which Mac this is, so it is
         // judged there, after that (StreamClient+QuantumIdentity: nothing is pinned or ended but for a paired Mac).
@@ -104,8 +105,8 @@ enum MacTrust {
         case .hostSettings, .macInfo, .goodbye, .gamepad, .dictatedBreak:
             return .any
         // What it copied, which would replace this device's clipboard; files, and the Sill Folder's steps; what it
-        // wants of the camera; what became of the password.
-        case .clipboard, .fileTransfer, .fileChunk, .camera, .unlockTyping:
+        // wants of the camera; what became of the password; the Bluetooth offer tied to this pairing.
+        case .clipboard, .fileTransfer, .fileChunk, .camera, .unlockTyping, .trackpadBluetooth:
             return .proven
         // The answers to those keys: the names of the person's shortcuts, which only their own Mac has.
         case .macKey:

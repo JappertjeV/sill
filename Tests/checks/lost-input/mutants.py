@@ -9,7 +9,7 @@ S, D = "Sources/SillHost/", "iOSClient/"
 C, I, T, L, O = S + "StreamCoordinator.swift", S + "InputInjector.swift", S + "NativeTouchPolicy.swift", S + "LostInput.swift", D + "InputOverlay.swift"
 SCAN = [
     # A new way out that says nothing
-    ("a new guard in the coordinator says nothing", C, "            cursorShapes.used()\n", "            cursorShapes.used()\n            guard !switching else { return }\n"),
+    ("a new guard in the coordinator says nothing", C, "        cursorShapes.used()\n", "        cursorShapes.used()\n        guard !switching else { return }\n"),
     ("a new early return as a touch comes", C, "        guard let fingers = frame.touches else { return }\n", "        if shuttingDown { return }\n        guard let fingers = frame.touches else { return }\n"),
     ("a new continue among the held input", C, "        for (n, item) in held.enumerated() {\n", "        for (n, item) in held.enumerated() {\n            if switching { continue }\n"),
     ("a new guard in the injector", I, "        if !dryRun { countTyped(\"in.text\", string.count) }\n", "        guard !string.isEmpty else { return }\n        if !dryRun { countTyped(\"in.text\", string.count) }\n"),
@@ -19,7 +19,7 @@ SCAN = [
      "        guard !momentumRuns else { return }\n        guard sendPointer(.move, at: point, clamped: false) != nil else { UnsentInput.note(.offPicture); return }\n        forgetTyped()\n        sendPointer(.leftDown"),
     # One that says something, silent again
     ("a key's guard silent again", I, "            LostInputs.count(.unknownKey, from: device, person: down)\n", ""),
-    ("nothing streams, silent again", C, "                    LostInputs.count(.noPlace, from: device, person: Self.isAnAct(event))\n", ""),
+    ("nothing streams, silent again", C, "                LostInputs.count(.noPlace, from: device, person: Self.isAnAct(event))\n", ""),
     ("the fingers that count for nothing, silent again", T, "            lose(.touchBarred, session)\n", ""),
     ("a comment is no count", T, "            lose(.touchBarred, session)\n", "            // lose(.touchBarred, session)\n"),
     ("a count in a block beside it is none", C, "                gestureDrops.count(\"gestures\")\n                LostInputs.count(.gestureTooMany, from: id)\n", "                if shuttingDown { LostInputs.count(.gestureTooMany, from: id) }\n"),

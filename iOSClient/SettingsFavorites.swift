@@ -26,7 +26,8 @@ extension SettingsMenus {
         // Sound, Camera and Microphone.
         case sendAudio, mute, camera, cameraPosition, cameraMirror, microphone
         // Touch and Trackpad.
-        case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, gestures, pinch, rotate
+        case touchMode, trackpadOnly, trackpadSpeed, macTrackingSpeed, tapDragSpeed, trackpadHaptics, trackpadHapticStrength
+        case holdThenDrag, reverseScrolling, followPointer, gestures, pinch, rotate, laptopWidgets
         // Bar and Keys. All but Key Row were on other pages before it (Noah, 2026-12-27), by these names.
         case keyRow, arrowKeys, functionKeys, standardFunctionKeys, soundKey, holdToLock
         case hideAa, thumbnailHold, hideThumbnails
@@ -68,13 +69,14 @@ extension SettingsMenus {
             case .camera, .cameraPosition, .cameraMirror: return .camera
             case .microphone: return .microphone
             case .touchMode: return .touchMode
-            case .trackpadSpeed: return .trackpadSpeed
+            case .trackpadOnly, .trackpadSpeed, .macTrackingSpeed, .tapDragSpeed, .trackpadHaptics, .trackpadHapticStrength: return .trackpadSpeed
             case .holdThenDrag: return .holdThenDrag
             case .reverseScrolling: return .reverseScrolling
             case .followPointer: return .followPointer
             case .thumbnailHold: return .thumbnailHold
             case .gestures: return .gestures
             case .pinch, .rotate: return .pinch
+            case .laptopWidgets: return .laptopWidgets
             case .textFields: return .textFields
             case .suggestions: return .suggestions
             case .hideThumbnails: return .hideThumbnails
@@ -131,6 +133,8 @@ extension SettingsMenus {
         case .mute, .recordSound: return h.macHasSound
         case .cameraPosition, .cameraMirror: return h.cameraRowsUnder
         case .rotate: return h.rotate
+        case .trackpadHaptics: return h.haptics
+        case .trackpadHapticStrength: return h.haptics && h.hapticStrength
         case .pasteRightAway, .paste: return h.clipboardRowsUnder
         case .clipboardImages: return h.clipboardRowsUnder && h.clipboardImages
         case .laptopFlat: return h.duo && h.laptopKeyboardRowsUnder
@@ -146,6 +150,7 @@ extension SettingsMenus {
         case .syncOwnNotices: return h.syncNotices && h.syncOwnNotices
         case .pairDevice: return h.pairsHere
         case .setUpAgain: return h.setup
+        case .tour, .whatsNew: return h.tours
         default: return true
         }
     }

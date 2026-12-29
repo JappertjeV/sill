@@ -43,7 +43,7 @@ for row in settings {
 check("the first screen's settings: Quality, Resolution and Frame Rate (one card) and Full Screen, nothing else",
       M.firstScreenRows.filter { $0.kind == .setting } == [.stream, .fullScreen])
 check("the first screen: the callouts, the card, Full Screen, Favorites, the menus, the version", M.firstScreenRows == [.notices, .stream, .fullScreen, .favorites, .menus, .version])
-check("fifty-six settings in all: the fifty-one, the Keys group in three, Key Row, Autocorrect and Suggestions, and the Tip Jar", settings.count == 56)
+check("fifty-seven settings in all: the fifty-one, the Keys group in three, Key Row, Autocorrect and Suggestions, the Tip Jar, and Laptop Widget Layout", settings.count == 57)
 check("no page lists what the screens place themselves (the menus, the version, This iPad, the problem, the line while loading)",
       Page.allCases.allSatisfy { p in !M.rows(p).contains { [.favorites, .menus, .version, .deviceHeading, .problem, .macStatus, .notices].contains($0) } })
 check("page(of:) agrees", settings.allSatisfy { r in M.page(of: r).map { M.rows($0).contains(r) } ?? M.firstScreenRows.contains(r) })
@@ -53,7 +53,7 @@ let expected: [Page: [Row]] = [
     .picture: [.virtualDisplay, .virtualDesktop, .hdr, .prioritizeSpeed, .appliesNote, .startOnVirtual, .bringWindows, .smoothing,
                .evenMotion, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds],
     .sound: [.sendAudio, .camera, .microphone],
-    .touch: [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .gestures, .pinch],
+    .touch: [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .gestures, .pinch, .laptopWidgets],
     .bar: [.keyRow, .rowKeys, .hideAa, .thumbnailHold, .hideThumbnails],
     .keyboard: [.textFields, .suggestions, .clipboard, .laptopKeys, .keys],
     .controllers: [.gameController],
@@ -238,8 +238,10 @@ for p in Page.allCases where M.content(p, all).mac.isEmpty {
     check("around a fold, a page of this device's alone (\(p)): its first half leading, the rest trailing, in order",
           sides.leading + sides.trailing == c.device && sides.leading.count == (c.device.count + 1) / 2)
 }
-check("around a fold, Touch and Trackpad's seven: four and three", M.content(.touch, all).aroundFold.leading == Array(M.rows(.touch).prefix(4))
-      && M.content(.touch, all).aroundFold.trailing == Array(M.rows(.touch).suffix(3)))
+check("around a fold, Touch and Trackpad's eight: four and four", M.content(.touch, all).aroundFold.leading == Array(M.rows(.touch).prefix(4))
+      && M.content(.touch, all).aroundFold.trailing == Array(M.rows(.touch).suffix(4)))
+check("Laptop Widget Layout shows on an iPhone Duo alone", M.shows(.laptopWidgets, duo) && !M.shows(.laptopWidgets, phone)
+      && !M.shows(.laptopWidgets, pad))
 // Noah, 2026-12-27: "this and any other specifically menu related items should now reside in a new menu".
 check("Bar and Keys: this device's alone, on every device and with any Mac, Key Row first", [all, phone, pad, duo, bare, older].allSatisfy { h in
     M.menus(h).contains(.bar) && M.content(.bar, h).mac.isEmpty && M.content(.bar, h).device.first == .keyRow && M.shows(.rowKeys, h) })
@@ -265,9 +267,9 @@ check("the same with the camera or the microphone alone", M.summary(.sound, { va
       && M.summary(.sound, { var h = all; h.camera = false; return h }(), device: "iPad") == "Send Audio, Mute, the microphone")
 check("the same without the Mac's sound, a camera or a microphone", M.summary(.sound, { var h = noMic; h.macHasSound = false; return h }(), device: "iPad")
       == "Send Audio")
-check("Touch and Trackpad", M.summary(.touch, all, device: "iPad") == "Touch Mode, Trackpad Speed, Hold, Then Drag, scrolling, gestures, pinch")
+check("Touch and Trackpad", M.summary(.touch, all, device: "iPad") == "Touch Mode, Trackpad Speed, Hold, Then Drag, scrolling, gestures, pinch, laptop widgets")
 check("Touch and Trackpad on a Mac (no Touch Mode)", M.summary(.touch, { var h = all; h.touchMode = false; return h }(), device: "iPad")
-      == "Trackpad Speed, Hold, Then Drag, scrolling, gestures, pinch")
+      == "Trackpad Speed, Hold, Then Drag, scrolling, gestures, pinch, laptop widgets")
 check("Keyboard and Dictation", M.summary(.keyboard, all, device: "iPad") 
       == "Text fields, autocorrect, the clipboard, Laptop Keyboard, the Apps list, dictated line breaks, ⌘ shortcuts")
 check("Keyboard and Dictation: Laptop Keyboard on an iPhone Duo and an iPad", M.summary(.keyboard, duo, device: "iPhone").contains("Laptop Keyboard")
@@ -380,7 +382,7 @@ check("on two pages side by side, each page's rows SettingsMenus' too, in one li
       panel.contains("let leaves = SettingsMenus.leaves(page, deep), level = leaves.count - 2")
       && panel.contains("let list = SettingsMenus.rows(leaf, here)") && panel.contains("rowsWithFoot(leaf == .first, footBottom:")
       && panel.contains("way: SettingsMenus.back(leaves), hint: SettingsMenus.backHint(leaves)")
-      && panel.contains("motion: pageMotion, held: keyRowShown ? nil : heldPull,\n                            covered: keyRowShown || tourRun != nil, back: goBack) { shows in"))
+      && panel.contains("motion: pageMotion, held: editing ? nil : heldPull,\n                            covered: editing || tourRun != nil, back: goBack) { shows in"))
 check("in one list the Mac's rows, then this device's", panel.contains("                        rows(content.mac)\n                        rows(content.device)\n"))
 check("no two parts by hand anywhere in the panel", !panel.contains("aroundFold"))
 check("the search over the list of menus on two pages, under the header in one list, what it finds in the list's place, no Disconnect with it",
@@ -480,9 +482,16 @@ check("Connection Test's pages are given the way back too", panel.contains("moti
       && panel.components(separatedBy: "motion: pageMotion, back: goBack, held: heldPull").count == 2)
 check("the key row's editor over Bar and Keys in one list, over both pages where there are two, each way back its own",
       panel.contains("SettingsPager(page: keyRowPage, first: AnyView(spanned(l, page)), over: keyRowEditor(l),")
-      && panel.contains("SettingsPager(page: keyRowPage, first: AnyView(book(l)), over: keyRowEditor(l),") && panel.contains("nests: true, covered: tourRun != nil, moves: true)")
-      && panel.components(separatedBy: "motion: pageMotion, back: goBack, held: keyRowShown ? heldPull : nil").count == 3
+      && panel.contains("SettingsPager(page: keyRowPage ?? widgetsPage, first: AnyView(book(l)), over: keyRowEditor(l) ?? widgetEditor(l),") && panel.contains("nests: true, covered: tourRun != nil, moves: true)")
+      && panel.components(separatedBy: "motion: pageMotion, back: goBack, held: keyRowShown ? heldPull : nil").count == 2
+      && panel.components(separatedBy: "motion: pageMotion, back: goBack, held: editing ? heldPull : nil").count == 2
       && panel.contains("withAnimation(pageMotion) { page = .bar; deep = []; keyRowShown = true }"))
+check("the laptop widgets' editor the same way, over Touch and Trackpad",
+      panel.contains("SettingsPager(page: widgetsPage, first: AnyView(spanned(l, page)), over: widgetEditor(l),")
+      && panel.contains("motion: pageMotion, back: goBack, held: widgetEditorOpen ? heldPull : nil, nests: true)")
+      && panel.contains("private var editing: Bool { keyRowShown || widgetEditorOpen }")
+      && panel.contains("if widgetEditorOpen {\n            withAnimation(pageMotion) { widgetEditorOpen = false }\n            return")
+      && panel.contains("withAnimation(pageMotion) { page = .touch; deep = []; widgetEditorOpen = true }"))
 
 check("Settings opens on its first screen (no page stored anywhere)", panel.contains("@State private var page: SettingsMenus.Page? = HostSettingsPanel.pageAtStart")
       && panel.contains("#else\n        return nil\n        #endif\n    }\n\n") && !panel.contains("@AppStorage(\"Sill.settingsPage"))

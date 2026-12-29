@@ -111,6 +111,10 @@ struct AppIconPicker: View {
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .modifier(StartsAt(anchor: Self.startAnchor(choices, current: current)))
+        // Never wider than the group: asked its ideal width, a row says none, so it scrolls inside the group instead of
+        // widening the pane's column (as CameraCornerPicker's).
+        .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+        .clipped()
     }
 
     /// Where a row that does not fit starts: at the icon shown when it is this row's (its first at the leading edge,

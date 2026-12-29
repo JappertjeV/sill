@@ -19,7 +19,7 @@ S, D = "Sources/SillHost/", "iOSClient/"
 PATHS = {
     S + "StreamServer.swift": ["private func receiveLoop("],
     S + "StreamCoordinator.swift": [
-        "private func handle(", "private func dictatedBreak(", "private func refusedWhileLocked(", "for item in dropped {",
+        "private func handle(", "private func routeInput(", "private func dictatedBreak(", "private func refusedWhileLocked(", "for item in dropped {",
         "private func deliver(_ event: InputEvent", "private func deliver(pen: PenInput", "private func releaseHeldInput(",
         "private func raiseIfInteracting(", "private func queueGesture(", "private func performGesture(", "private func tookTouches(",
         "private func handleUnlock("],

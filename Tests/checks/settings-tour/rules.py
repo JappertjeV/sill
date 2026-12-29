@@ -62,7 +62,7 @@ rule(sum(read(f).count("SettingsTourPolicy.key") for f in sorted(os.listdir(fold
 # The run: over the pane, nothing under it touched or heard, and started from both places alike.
 rule("                .allowsHitTesting(tourRun == nil)\n                .accessibilityHidden(tourRun != nil ||" in panel and "guard page != nil, tourRun == nil else { return }" in panel, "nothing under it takes a touch or goes back", "HostSettingsPanel.body, goBack")
 rule("tourButton(TourPolicy.settingsTourTitle, hint: SettingsTourPolicy.Copy.hint(device: device), action: { startSettingsTour() })" in panel
-     and "            one(.tour)\n            RowDivider()\n            one(.settingsTour)\n            RowDivider()\n            one(.whatsNew)\n" in panel, "its row under Take the Tour, on every device", "HostSettingsPanel.tour")
+     and "            if onStream {\n                one(.tour)\n                RowDivider()\n            }\n            one(.settingsTour)\n            if onStream {\n                RowDivider()\n                one(.whatsNew)\n" in panel, "its row under Take the Tour, on every device", "HostSettingsPanel.tour")
 start = part(panel, "    private func startSettingsTour(")
 rule(all(s in start for s in ["SettingsTourStore.keep(.started)", "leaveFavorites()", "sought = \"\"", "showsConnection = false", "offerGone = true"]), "it starts with nothing else open over the rows", "HostSettingsPanel.startSettingsTour")
 rule("setUp: { endSettingsTour(); setUpAgain() }" in panel and "if run.at == .skipped { return TourCardAside(title: SettingsTourPolicy.Copy.setUp" in overlay, "Set Up Sill on the last card opens the setup again", "SettingsTourOverlay.aside")

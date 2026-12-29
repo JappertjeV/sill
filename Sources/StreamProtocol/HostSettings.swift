@@ -385,6 +385,13 @@ public struct HostSettingsState: Codable, Hashable, Sendable {
     /// chosen. Nil from Sill for Mac before 0.8 and from a host that saves nothing (the CLI), which are sent no such answer. The
     /// same for every connection. Set after the initializer.
     public var unchosen: [String]?
+    /// Ordered IDs of shortcuts shown on the iPhone Duo Trackpad Only deck (`TrackpadShortcut`, issue #551).
+    /// Nil from hosts before this feature (clients fall back to `TrackpadShortcut.defaultIDs`). Set after the initializer.
+    public var trackpadDeck: [String]?
+    /// Width in points of the Mac's main display, for Trackpad Only's Mac tracking speed option: the phone maps
+    /// finger points (≈ Mac points at slow speed) to fractions of this display, which `InputEvent.trackpadMove` is in on every
+    /// display. Nil from older hosts.
+    public var pointerDisplayWidth: Double?
 
     /// `cameInOn`'s words.
     public enum CameIn {

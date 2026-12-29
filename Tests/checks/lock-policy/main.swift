@@ -392,7 +392,7 @@ check(!P.allowed(.offConsole, offConsoleView: true).virtualDisplay && !P.makesDe
 // MARK: - The server's gate
 
 let gateKinds: [StreamMessageKind] = [.parameterSets, .frame, .windowList, .thumbnail, .appIcon, .appList, .pong, .tick, .cursorShape,
-                                      .cursorKind, .textFocus, .hostSettings, .macInfo, .goodbye, .macMenu, .macPointer, .clipboard, .audio, .fileChunk, .fileTransfer, .camera, .appDates, .macKey]
+                                      .cursorKind, .textFocus, .hostSettings, .macInfo, .goodbye, .macMenu, .macPointer, .clipboard, .audio, .fileChunk, .fileTransfer, .camera, .appDates, .macKey, .widgets]
 let pictures: [P.Picture?] = [nil, .placeholder, .display, .window]
 for rd in readings { for kind in gateKinds { for picture in pictures {
     let got = P.withheld(kind, picture: picture, reading: rd)
@@ -401,7 +401,7 @@ for rd in readings { for kind in gateKinds { for picture in pictures {
         switch kind {
         // A window's frames always; the display's where the rule does not let it stream (a locked screen does, off console never).
         case .frame, .parameterSets: want = (picture ?? .window) == .window || (picture == .display && !P.allowed(rd).display)
-        case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .textFocus, .fileChunk, .fileTransfer: want = true
+        case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .textFocus, .fileChunk, .fileTransfer, .widgets: want = true
         case .camera: want = true   // a device's camera is refused at any lock: no demand goes either
         case .appDates: want = true  // what runs here and when, as the app list
         // The keys the Mac does itself: the answer that says it is locked goes (MacKeyHub sends no other then).
@@ -537,6 +537,7 @@ full.gamepads = 1
 full.nativeTouch = 2
 full.appDates = 1
 full.macKeys = ["shortcut", "fill"]
+full.widgets = 1
 full.microphone = 1
 let unlockedList = P.list(full, reading: .unlocked)
 check(sortedJSON(unlockedList) == sortedJSON(full) && Wire.encode(unlockedList).count == Wire.encode(full).count,
@@ -557,6 +558,7 @@ for rd in [Reading.screenLocked, .offConsole] {
     check(l.gamepads == nil && !json(l).contains("gamepads"), "\(rd): no gamepads (a device sends no controller)")
     check(l.appDates == nil && !json(l).contains("appDates"), "\(rd): no appDates (a device asks for none)")
     check(l.macKeys == nil && !json(l).contains("macKeys"), "\(rd): no macKeys (a device offers none and asks for none)")
+    check(l.widgets == nil && !json(l).contains("widgets"), "\(rd): no widgets (a device drops the volume and the song it showed)")
     check(l.microphone == nil && !json(l).contains("microphone"), "\(rd): no microphone (a device sends no kind 48, and stops recording)")
     check(l.desktopDisplays == nil && l.desktopDisplay == nil && l.desktopDisplayNames == nil && !json(l).contains("desktopDisplay")
           && !json(l).contains("DELL"), "\(rd): no displays or their names either (one stop: a device sends no kind 47, and learns nothing of the Mac's screens)")
@@ -901,6 +903,7 @@ for kind in gateKinds { for picture in pictures {
     case .fileChunk, .fileTransfer: want = true          // nothing a device sends acts in the view, nor goes to it
     case .camera: want = true   // off console the camera is refused, the view or not
     case .appDates: want = true  // no All apps in the view: nothing asks, and when the apps were used is not its to say
+    case .widgets: want = true   // the console's volume and Spotify, not the view's
     default: want = false
     }
     check(got == want, "the view: kind \(kind.rawValue) (\(picture.map { "\($0)" } ?? "no picture")) \(want ? "withheld" : "sent")")

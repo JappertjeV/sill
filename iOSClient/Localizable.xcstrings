@@ -5566,6 +5566,17 @@
         }
       }
     },
+    "%@ is already on the grid, at row %lld, column %lld." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is already on the grid, at row %2$lld, column %3$lld."
+          }
+        }
+      }
+    },
     "%@ is already serving 8 devices." : {
       "localizations" : {
         "de" : {
@@ -9773,6 +9784,7 @@
         }
       }
     },
+    "%@ trackpad" : {},
     "%@ turned off Remote Access." : {
       "localizations" : {
         "de" : {
@@ -10912,6 +10924,18 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%@，保持到下一個鍵。"
+          }
+        }
+      }
+    },
+    "%@, play or pause" : {},
+    "%@, row %lld, column %lld, %lld by %lld cells" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, row %2$lld, column %3$lld, %4$lld by %5$lld cells"
           }
         }
       }
@@ -13493,6 +13517,8 @@
         }
       }
     },
+    "%lld percent" : {},
+    "%lld percent, muted" : {},
     "%lld renamed" : {
       "comment" : "Files and folders, in “Sill Folder: 3 added, 1 renamed.”",
       "extractionState" : "manual",
@@ -13815,6 +13841,7 @@
         }
       }
     },
+    "%lld widgets placed" : {},
     "%lld windows" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20003,6 +20030,7 @@
         }
       }
     },
+    "Adds it to the grid" : {},
     "Adds ← ↓ ↑ → after shift in the key row. Swipe the row to reach them." : {
       "localizations" : {
         "de" : {
@@ -20420,6 +20448,8 @@
         }
       }
     },
+    "Allow Bluetooth access for Sill in Settings to use this trial." : {},
+    "Allow Sill to control Spotify" : {},
     "Allow in System Settings…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22472,6 +22502,7 @@
         }
       }
     },
+    "Arrange the widgets on the top half in Trackpad Only laptop pose." : {},
     "Arrow Keys" : {
       "localizations" : {
         "de" : {
@@ -25398,6 +25429,16 @@
         }
       }
     },
+    "Bluetooth LE is unavailable on this device." : {},
+    "Bluetooth On" : {},
+    "Bluetooth connection timed out. Using the normal connection." : {},
+    "Bluetooth could not connect. Using the normal connection." : {},
+    "Bluetooth disconnected. Using the normal connection." : {},
+    "Bluetooth input backed up. Using the normal connection." : {},
+    "Bluetooth is unavailable. Using the normal connection." : {},
+    "Bluetooth movement stalled. Using the normal connection." : {},
+    "Bluetooth stopped responding. Using the normal connection." : {},
+    "Bluetooth stopped. Using the normal connection." : {},
     "Both" : {
       "localizations" : {
         "de" : {
@@ -25502,6 +25543,9 @@
           }
         }
       }
+    },
+    "Bright" : {
+      "extractionState" : "manual"
     },
     "Brighter" : {
       "localizations" : {
@@ -29621,6 +29665,7 @@
         }
       }
     },
+    "Connecting Bluetooth…" : {},
     "Connecting goes straight to the Virtual Desktop instead of %@’s main screen. If it can’t be made, the main screen shows." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30890,6 +30935,7 @@
       }
     },
     "Copy" : {
+      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -32491,6 +32537,7 @@
       }
     },
     "Dictation" : {
+      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -32698,6 +32745,9 @@
           }
         }
       }
+    },
+    "Dim" : {
+      "extractionState" : "manual"
     },
     "Dimmer" : {
       "localizations" : {
@@ -33822,6 +33872,7 @@
         }
       }
     },
+    "Double-Tap Drag Speed" : {},
     "Down arrow" : {
       "localizations" : {
         "de" : {
@@ -34031,6 +34082,8 @@
         }
       }
     },
+    "Drag the blue corner to resize. Tap an empty cell to move, tap another widget to swap, or tap this widget again to remove it." : {},
+    "Drag to move pointer, tap to click, two-finger tap to right-click, two-finger drag to scroll." : {},
     "Drag to move the pointer and tap to click. Drag two fingers to scroll." : {
       "localizations" : {
         "de" : {
@@ -34187,6 +34240,7 @@
         }
       }
     },
+    "Drag up and down, or left and right, to change the Mac’s volume" : {},
     "Draw a box around the words." : {
       "localizations" : {
         "de" : {
@@ -34920,6 +34974,17 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "表情符號"
+          }
+        }
+      }
+    },
+    "Empty cell, row %lld, column %lld" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Empty cell, row %1$lld, column %2$lld"
           }
         }
       }
@@ -37524,6 +37589,7 @@
         }
       }
     },
+    "Firm" : {},
     "Flip" : {
       "comment" : "Switches between the front and the back camera; it doesn’t mirror the picture",
       "localizations" : {
@@ -40901,6 +40967,7 @@
         }
       }
     },
+    "Haptics" : {},
     "Held for the next key." : {
       "localizations" : {
         "de" : {
@@ -41317,6 +41384,8 @@
         }
       }
     },
+    "Hide Keyboard" : {},
+    "Hide Modifier Keys" : {},
     "Hide Others" : {
       "localizations" : {
         "de" : {
@@ -43808,6 +43877,8 @@
         }
       }
     },
+    "In %@: how fast the second tap must follow the first to start a drag. Shorter (left) is stricter and avoids accidental drags; longer (right) is easier to trigger." : {},
+    "In %@: the pointer speeds up with your finger, as on a Mac’s trackpad, a little slower than macOS itself. Trackpad Speed scales it." : {},
     "In Native Touch, %@ decides what a touch does." : {
       "localizations" : {
         "de" : {
@@ -44592,6 +44663,7 @@
         }
       }
     },
+    "Install Spotify on Mac" : {},
     "Internet" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -47107,6 +47179,7 @@
         }
       }
     },
+    "Laptop Widget Layout" : {},
     "Larger Picture" : {
       "localizations" : {
         "de" : {
@@ -48110,6 +48183,7 @@
         }
       }
     },
+    "Light" : {},
     "Light or dark, for the whole Mac." : {
       "localizations" : {
         "de" : {
@@ -48481,6 +48555,9 @@
           }
         }
       }
+    },
+    "Lock Mac" : {
+      "extractionState" : "manual"
     },
     "Lock Screen" : {
       "localizations" : {
@@ -49600,6 +49677,7 @@
         }
       }
     },
+    "Mac Tracking Speed" : {},
     "Mac in Hand" : {
       "localizations" : {
         "de" : {
@@ -49652,6 +49730,7 @@
         }
       }
     },
+    "Mac volume slider" : {},
     "Macs you paired list this %@ by this name; no other Mac gets it. A Mac can also give it a name of its own in Sill’s Settings there." : {
       "localizations" : {
         "de" : {
@@ -50016,6 +50095,7 @@
         }
       }
     },
+    "Medium" : {},
     "Medium (Picture Smoothing)" : {
       "comment" : "A choice of Picture Smoothing",
       "extractionState" : "extracted_with_value",
@@ -50600,6 +50680,7 @@
       }
     },
     "Mission Control" : {
+      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -52082,7 +52163,9 @@
         }
       }
     },
+    "Moves the selected widget here" : {},
     "Mute" : {
+      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -52722,6 +52805,7 @@
         }
       }
     },
+    "Narrower" : {},
     "Native Touch" : {
       "localizations" : {
         "de" : {
@@ -53400,6 +53484,7 @@
         }
       }
     },
+    "Next Track" : {},
     "Next Window" : {
       "localizations" : {
         "de" : {
@@ -53500,6 +53585,17 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "下一首歌曲"
+          }
+        }
+      }
+    },
+    "No 3-cell run was free, so Spotify went in %lld × %lld. Drag it or resize it for the full bar." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No 3-cell run was free, so Spotify went in %1$lld × %2$lld. Drag it or resize it for the full bar."
           }
         }
       }
@@ -53867,6 +53963,18 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "沒關係！你沒有給小費，也沒有被收費。"
+          }
+        }
+      }
+    },
+    "No room there — move or shrink what is in the way." : {},
+    "No room to move %@ onto %@. Drag to move it, or make room first." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No room to move %1$@ onto %2$@. Drag to move it, or make room first."
           }
         }
       }
@@ -54468,6 +54576,7 @@
         }
       }
     },
+    "Not Playing" : {},
     "Not Saved" : {
       "localizations" : {
         "de" : {
@@ -54886,6 +54995,7 @@
         }
       }
     },
+    "Not used in %@: there a double tap that you hold and move drags." : {},
     "Note" : {
       "localizations" : {
         "de" : {
@@ -57487,6 +57597,7 @@
         }
       }
     },
+    "Open Spotify on Mac" : {},
     "Open Spotlight on the Mac" : {
       "localizations" : {
         "de" : {
@@ -60804,6 +60915,7 @@
       }
     },
     "Paste" : {
+      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -61619,6 +61731,7 @@
         }
       }
     },
+    "Pause" : {},
     "Paused during the call on this %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -63336,6 +63449,7 @@
         }
       }
     },
+    "Placed" : {},
     "Plain" : {
       "localizations" : {
         "de" : {
@@ -63387,6 +63501,10 @@
           }
         }
       }
+    },
+    "Play" : {},
+    "Play / Pause" : {
+      "extractionState" : "manual"
     },
     "Play It Here" : {
       "localizations" : {
@@ -64722,6 +64840,9 @@
         }
       }
     },
+    "Preview of Trackpad Only in laptop pose" : {},
+    "Previous Track" : {},
+    "Primary Click" : {},
     "Prioritize Encoding Speed" : {
       "localizations" : {
         "de" : {
@@ -67815,6 +67936,8 @@
         }
       }
     },
+    "Reset returns to the shortcuts chosen in Sill for Mac → Settings → General → Trackpad Shortcuts." : {},
+    "Reset to Mac Shortcuts" : {},
     "Resolution" : {
       "localizations" : {
         "de" : {
@@ -69504,6 +69627,7 @@
         }
       }
     },
+    "Saved on this device only, so each phone keeps its own layout. Applies only to Trackpad Only in laptop pose." : {},
     "Saved to %@." : {
       "localizations" : {
         "de" : {
@@ -70039,6 +70163,7 @@
       }
     },
     "Screenshot" : {
+      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -70506,6 +70631,7 @@
         }
       }
     },
+    "Secondary Click" : {},
     "See on your Lock Screen what goes on after you leave Sill. Each one uses battery only while it goes on." : {
       "localizations" : {
         "de" : {
@@ -70610,6 +70736,10 @@
         }
       }
     },
+    "Select a widget first" : {},
+    "Selected. Activate an empty cell to move it there." : {},
+    "Selects it, to move or resize." : {},
+    "Selects its cell" : {},
     "Send" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -73193,6 +73323,8 @@
         }
       }
     },
+    "Shortcuts" : {},
+    "Shorter" : {},
     "Shot" : {
       "localizations" : {
         "de" : {
@@ -73401,6 +73533,7 @@
         }
       }
     },
+    "Show Keyboard" : {},
     "Show Me" : {
       "localizations" : {
         "de" : {
@@ -73453,6 +73586,8 @@
         }
       }
     },
+    "Show Modifier Keys" : {},
+    "Show Picture" : {},
     "Show Sill" : {
       "localizations" : {
         "de" : {
@@ -79012,7 +79147,9 @@
         }
       }
     },
+    "Spotify unavailable" : {},
     "Spotlight" : {
+      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -80907,6 +81044,7 @@
         }
       }
     },
+    "Stops the Bluetooth input trial" : {},
     "Stops." : {
       "localizations" : {
         "de" : {
@@ -81075,6 +81213,8 @@
         }
       }
     },
+    "Strength" : {},
+    "Subtle taps for clicks, drags, gestures, and keys. Quiet while moving or scrolling." : {},
     "Suggestions work now. The word list is %lld%% done, so less common words may still be missing." : {
       "localizations" : {
         "de" : {
@@ -81752,6 +81892,7 @@
       }
     },
     "Switch App" : {
+      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -83021,6 +83162,7 @@
         }
       }
     },
+    "Taller" : {},
     "Tap" : {
       "localizations" : {
         "de" : {
@@ -83613,6 +83755,7 @@
         }
       }
     },
+    "Tap a widget to select it, drag to move it, or tap an empty cell after selecting to move it there." : {},
     "Tap every box whose letters HDR shine brighter than its white frame. None is an answer too. Then Done." : {
       "comment" : "“None”: tapping no box at all",
       "localizations" : {
@@ -86260,6 +86403,17 @@
         }
       }
     },
+    "The %lld × %lld grid is full. Remove or shrink a widget first." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The %1$lld × %2$lld grid is full. Remove or shrink a widget first."
+          }
+        }
+      }
+    },
     "The Apple Pencil and a connected trackpad still click where they point." : {
       "localizations" : {
         "de" : {
@@ -86312,6 +86466,7 @@
         }
       }
     },
+    "The Bluetooth link cannot fit the input packet. Using the normal connection." : {},
     "The Mac" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -86417,6 +86572,7 @@
         }
       }
     },
+    "The Mac could not accept Bluetooth input. Using the normal connection." : {},
     "The Mac didn’t answer. Open the menu again." : {
       "localizations" : {
         "de" : {
@@ -86521,6 +86677,9 @@
         }
       }
     },
+    "The Mac’s Bluetooth input channel was unavailable. Using the normal connection." : {},
+    "The Mac’s Bluetooth service was unavailable. Using the normal connection." : {},
+    "The Mac’s sound output has no volume to set from here" : {},
     "The Picture" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -87576,6 +87735,17 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "該檔案"
+          }
+        }
+      }
+    },
+    "The grid holds %lld, so %@ from the Mac did not fit." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The grid holds %1$lld, so %2$@ from the Mac did not fit."
           }
         }
       }
@@ -94621,6 +94791,8 @@
         }
       }
     },
+    "Trackpad Haptics" : {},
+    "Trackpad Only" : {},
     "Trackpad Speed" : {
       "localizations" : {
         "de" : {
@@ -94777,6 +94949,7 @@
         }
       }
     },
+    "Try Bluetooth" : {},
     "Try another USB cable: %@" : {
       "comment" : "What to do, and why, a whole sentence: “Low at 60 fps needs 4 Mbps, and 3 get through.”",
       "extractionState" : "manual",
@@ -94831,6 +95004,7 @@
         }
       }
     },
+    "Turn Bluetooth on to use this trial." : {},
     "Turn it off here to go back." : {
       "localizations" : {
         "de" : {
@@ -95954,6 +96128,17 @@
         }
       }
     },
+    "Turns this %@ into a trackpad and keyboard for %@, with no picture: for when you can see %@’s own screen, such as on a TV." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Turns this %1$@ into a trackpad and keyboard for %2$@, with no picture: for when you can see %3$@’s own screen, such as on a TV."
+          }
+        }
+      }
+    },
     "Type an address that reaches %@." : {
       "localizations" : {
         "de" : {
@@ -96476,6 +96661,7 @@
         }
       }
     },
+    "Unavailable" : {},
     "Under the buttons: the row of keys, then the trackpad." : {
       "localizations" : {
         "de" : {
@@ -96789,6 +96975,7 @@
       }
     },
     "Undo" : {
+      "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -98133,6 +98320,17 @@
         }
       }
     },
+    "Update Sill on %@ to use this %@ as its trackpad with no picture." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Update Sill on %1$@ to use this %2$@ as its trackpad with no picture."
+          }
+        }
+      }
+    },
     "Update Sill on %@ to use this." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -98302,6 +98500,7 @@
         }
       }
     },
+    "Update Sill on this Mac" : {},
     "Updated %@ in %@ on %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -98895,6 +99094,7 @@
         }
       }
     },
+    "Use as Trackpad" : {},
     "Use the USB cable, or a faster network: %@" : {
       "comment" : "What to do, and why, a whole sentence: “Low at 60 fps needs 4 Mbps, and 3 get through.”",
       "extractionState" : "manual",
@@ -99001,6 +99201,8 @@
         }
       }
     },
+    "Uses Bluetooth for trackpad input" : {},
+    "Uses the shortcuts chosen in Sill for Mac" : {},
     "Uses up to twice the data, which counts toward a phone plan." : {
       "localizations" : {
         "de" : {
@@ -99588,6 +99790,13 @@
         }
       }
     },
+    "Vol +" : {
+      "extractionState" : "manual"
+    },
+    "Vol −" : {
+      "extractionState" : "manual"
+    },
+    "Volume" : {},
     "Volume down" : {
       "localizations" : {
         "de" : {
@@ -101849,6 +102058,8 @@
         }
       }
     },
+    "Wider" : {},
+    "Widgets" : {},
     "Window" : {
       "localizations" : {
         "de" : {
@@ -108187,6 +108398,9 @@
           }
         }
       }
+    },
+    "laptop widgets" : {
+      "comment" : "In the line under Touch and Trackpad: Laptop Widget Layout"
     },
     "link" : {
       "comment" : "How a device or a Mac is connected, of no known kind: “This iPad’s link is the weak spot.”",

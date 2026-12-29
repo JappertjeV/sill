@@ -7,7 +7,8 @@ ROOT = os.path.abspath(os.path.join(SP, "..", "..", ".."))   # the repository
 OUT = os.path.join(ROOT, ".build", "checks", "thumbnail-demand")
 os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "Sources/StreamProtocol/ThumbnailPolicy.swift")
-WITH = [os.path.join(ROOT, "Sources/StreamProtocol/DeviceTakes.swift"), os.path.join(ROOT, "Sources/SillHost/CatalogLook.swift")]
+WITH = [os.path.join(ROOT, "Sources/StreamProtocol/DeviceTakes.swift"), os.path.join(ROOT, "Sources/StreamProtocol/TrackpadOnly.swift"),
+        os.path.join(ROOT, "Sources/SillHost/CatalogLook.swift")]
 orig = open(SRC).read()
 WANTED = "devices.isEmpty || devices.contains(where: \\.takesThumbnails)"
 SIGHT = "strips > 0 && !underSettings && !inBackground"

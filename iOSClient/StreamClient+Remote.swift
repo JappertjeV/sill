@@ -1039,6 +1039,8 @@ extension StreamClient {
     /// the VPN path.
     func connectRemotely(_ macID: String) {
         endQuickOpen()
+        // As this Mac was last used, as a tap on its row (`connect(to:)`), not as the Mac before it was.
+        if TrackpadOnlyMode.begin(mac: macID, asked: nil) { trackpadOnlyChanged() }
         reconnect = nil
         dialSaved(macID, why: .connectRemotely)
     }

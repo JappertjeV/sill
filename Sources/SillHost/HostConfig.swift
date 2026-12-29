@@ -333,6 +333,10 @@ package struct HostConfig: Equatable, Sendable {
     /// Desktop anew, or starts its stream again (`StreamCoordinator.lookAtHDR`). Not a parameter of `init`: set after it.
     package var hdr = HDRChoice.off { didSet { hdr = hdr.asOffered } }
 
+    /// Ordered IDs of shortcuts shown on the iPhone Duo Trackpad Only deck (`TrackpadShortcut`).
+    /// Synced live to connected devices via `HostSettingsState.trackpadDeck`; never restarts a stream.
+    package var trackpadDeck: [String] = TrackpadShortcut.defaultIDs
+
     /// Native Touch (NativeTouchPolicy; docs/steps/2026-12-26-native-touch-next.md): a device whose Touch Mode is Native Touch
     /// has its fingers reach this Mac's apps as touches. On in `app` (Noah, 2026-12-26: "Also on the Mac side, it should
     /// default to on for native touch"), off in `standard`: only Sill.app can make a touchscreen. Nothing is made until a

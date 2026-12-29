@@ -196,7 +196,7 @@ struct Mac {
             for _ in string { log.append(.text); table = 0; real = 0 }   // a character (TypedKeys): no flag left after it
             judge("after text")
         case .inputSource: break                                     // not a key (Tests/checks/hardware-keys)
-        case .specialKey: break                                      // macOS's own keys (Tests/checks/special-keys)
+        case .specialKey, .trackpadMove: break                       // macOS's own keys (Tests/checks/special-keys)
         // By its character: the keys an older Mac is sent for it (which key a layout has it on: Tests/checks/combination-keys).
         case .combination(let named, let held): for e in KeyChord.usPress(named, with: KeyModifiers(rawValue: held)) { input(e, from: c) }
         case .pointer, .scroll, .scrollGesture, .magnify, .rotate:
@@ -803,6 +803,7 @@ struct Glue {
         case .text: log.append("text")
         case .scroll, .scrollGesture, .magnify, .rotate, .inputSource: log.append("scroll")
         case .specialKey: log.append("special key")
+        case .trackpadMove: log.append("trackpad move")
         // By its character: the keys an older Mac is sent for it (which key a layout has it on: Tests/checks/combination-keys).
         case .combination(let named, let held): for e in KeyChord.usPress(named, with: KeyModifiers(rawValue: held)) { input(e, placed: placed, from: c) }
         }
@@ -948,6 +949,7 @@ struct Board {
             posted.append(Posted(what: "text", device: d, up: false, thing: "text"))
         case .scroll, .scrollGesture, .magnify, .rotate, .inputSource: posted.append(Posted(what: "scroll", device: d, up: false, thing: "scroll"))
         case .specialKey: posted.append(Posted(what: "special key", device: d, up: false, thing: "special key"))
+        case .trackpadMove: posted.append(Posted(what: "trackpad move", device: d, up: false, thing: "trackpad move"))
         // By its character: the keys an older Mac is sent for it (which key a layout has it on: Tests/checks/combination-keys).
         case .combination(let named, let held): for e in KeyChord.usPress(named, with: KeyModifiers(rawValue: held)) { apply(e, from: d, placed: placed) }
         }
@@ -1744,7 +1746,7 @@ struct OldMac {
             if isDown { down[k] = f } else { down[k] = nil }
         case .text: log.append(.text); table = 0
         case .pointer, .scroll, .scrollGesture, .magnify, .rotate, .inputSource: log.append(.pointer(table))
-        case .specialKey: break         // no Mac from before the fix hears of one
+        case .specialKey, .trackpadMove: break         // no Mac from before the fix hears of one
         // By its character: the keys an older Mac is sent for it (which key a layout has it on: Tests/checks/combination-keys).
         case .combination(let named, let held): for e in KeyChord.usPress(named, with: KeyModifiers(rawValue: held)) { input(e) }
         }

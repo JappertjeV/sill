@@ -6,6 +6,6 @@
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
 rm -f "$out/check"
-swiftc -O Sources/StreamProtocol/ThumbnailPolicy.swift Sources/StreamProtocol/DeviceTakes.swift Sources/SillHost/CatalogLook.swift "$here/main.swift" -o "$out/check"
+swiftc -O Sources/StreamProtocol/ThumbnailPolicy.swift Sources/StreamProtocol/DeviceTakes.swift Sources/StreamProtocol/TrackpadOnly.swift Sources/SillHost/CatalogLook.swift "$here/main.swift" -o "$out/check"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py"; exit; fi     # they need the check built
 "$out/check"

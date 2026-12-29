@@ -33,6 +33,7 @@ let names: Set<String> = [
     "recording", "recordSound", "connectionTest", "directWireless", "pairDevice", "highFrameRateAway", "name", "keepInBackground",
     "liveActivities", "unlock", "appIcon", "cameraCorner", "hingeDown", "hideAa", "language", "tour", "settingsTour", "whatsNew", "setUpAgain", "tips", "thanks",
     "keyRow",
+    "trackpadOnly", "macTrackingSpeed", "tapDragSpeed", "trackpadHaptics", "trackpadHapticStrength", "laptopWidgets",
 ]
 let gone: Set<String> = []
 let now = Setting.allCases.map(\.rawValue)
@@ -79,6 +80,7 @@ all.appIcon = true; all.duo = true; all.laptopKeyboard = true; all.aroundCamera 
 all.fillPicture = true; all.virtualDesktopApps = true; all.fillDesktop = true; all.cameraRowsUnder = true; all.rotate = true
 all.clipboardRowsUnder = true; all.clipboardImages = true; all.standardFunctionKeys = true; all.optionAsCommand = true; all.capsLock = true
 all.syncNotices = true; all.syncOwnNotices = true; all.pairsHere = true; all.controllerTrackpad = true; all.laptopKeyboardRowsUnder = true; all.tips = true; all.setup = true; all.liveActivities = true
+all.haptics = true; all.hapticStrength = true
 check("everything: every setting", M.settings(all) == Setting.allCases)
 /// What goes with one thing of the Mac's or the device's.
 func without(_ change: (inout M.Here) -> Void) -> Set<Setting> { var h = all; change(&h); return Set(Setting.allCases).subtracting(M.settings(h)) }
@@ -104,13 +106,16 @@ let goes: [(String, Set<Setting>, Set<Setting>)] = [
     ("the folder's notices", without { $0.syncNotices = false }, [.syncNotices, .syncOwnNotices]),
     ("this device's own among them", without { $0.syncOwnNotices = false }, [.syncOwnNotices]),
     ("paired", without { $0.pairsHere = false }, [.pairDevice]),
-    ("another device than the Duo, no Dynamic Island", without { $0.duo = false; $0.aroundCamera = false }, [.cameraCorner, .hingeDown, .laptopFlat]),
-    ("an iPhone with a Dynamic Island", without { $0.duo = false }, [.hingeDown, .laptopFlat]),
+    ("another device than the Duo, no Dynamic Island", without { $0.duo = false; $0.aroundCamera = false }, [.cameraCorner, .hingeDown, .laptopFlat, .laptopWidgets]),
+    ("an iPhone with a Dynamic Island", without { $0.duo = false }, [.hingeDown, .laptopFlat, .laptopWidgets]),
     ("neither a Duo nor an iPad", without { $0.laptopKeyboard = false }, [.laptopKeyboard, .laptopFlat, .creaseStrip, .swipeToType, .wordSuggestions]),
     ("Laptop Keyboard off", without { $0.laptopKeyboardRowsUnder = false }, [.laptopFlat, .creaseStrip, .swipeToType, .wordSuggestions]),
     ("no kind of Live Activity here", without { $0.liveActivities = false }, [.liveActivities]),
     ("no tips on sale here", without { $0.tips = false }, [.tips]),
     ("the iPad app on a Mac: no first-time setup", without { $0.setup = false }, [.setUpAgain]),
+    ("Trackpad Only, which has no tour to show", without { $0.tours = false }, [.tour, .whatsNew]),
+    ("no Taptic Engine", without { $0.haptics = false }, [.trackpadHaptics, .trackpadHapticStrength]),
+    ("Trackpad Haptics off", without { $0.hapticStrength = false }, [.trackpadHapticStrength]),
 ]
 for (what, went, expected) in goes { check("\(what): \(expected.map(\.rawValue).sorted().joined(separator: ", ")) alone go", went == expected) }
 var older = M.Here(); older.macSettings = false
@@ -385,7 +390,7 @@ check("a row let go is in its new place in the change that lets it go", part(pan
       && panel.contains("SettingsFavorites(stored: changedFavorites ?? storedFavorites)") && panel.contains(".onChange(of: storedFavorites) { changedFavorites = nil }"))
 check("shown where its row is here", panel.contains("return favoritesKept.shown { SettingsMenus.shows($0, h) }"))
 check("what a controller's switch does goes with it, not with its menu", panel.contains("RowName(GamepadPolicy.title).foregroundStyle(Palette.text)\n        }\n        .rowFrame()\n        .onChange(of: gameControllerOn)"))
-check("another page takes neither the menu to add from nor Edit along", times(panel, "        leaveFavorites()\n") == 4)
+check("another page takes neither the menu to add from nor Edit along", times(panel, "        leaveFavorites()\n") == 5)
 check("nor the keyboard of a row's own field, which would stay up over the page that opens",
       part(panel, "    private func leaveFavorites() {").contains("        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)\n"))
 check("the page follows the newest above the keyboard, its rows never laid out anew for it", panel.contains("DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) }")

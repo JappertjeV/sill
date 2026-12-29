@@ -102,6 +102,8 @@ extension StreamClient {
         case .here:
             quickOpening = QuickOpenPolicy.here(request.target, macID: request.macID, since: pending.since)
             quickOpenTaps += 1
+            // What it opens is there to be seen: with the picture, this session (Trackpad Only stays the Mac's own choice).
+            if trackpadOnly { setTrackpadOnly(false, remember: false) }
         case .connect:
             // A session lost or ended while Sill was away comes back by itself as Sill does, maybe with another Mac: not now,
             // neither its reconnect, waiting or running, nor the dial it has under way.

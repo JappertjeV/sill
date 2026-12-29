@@ -1803,7 +1803,9 @@ struct KeyRow: View {
         let events = heldCap.touchDown(usage, latched: latched, at: now)
         note("key \(usage)'s press began", events)
         events.forEach(send)
-        if HeldCap.spendsLatch(events) { spendLatch() }
+        guard HeldCap.spendsLatch(events) else { return }       // a late press, whose action has sent it already
+        haptics.play(.keyTap)
+        spendLatch()
     }
 
     /// Escape's, tab's or an arrow's action: nothing after a finger's touch (its key went down and up
@@ -1813,6 +1815,7 @@ struct KeyRow: View {
     func activate(_ usage: UInt16) {
         let events = heldCap.activated(usage, latched: latched, at: ProcessInfo.processInfo.systemUptime)
         note("key \(usage)'s action", events)
+        if HeldCap.spendsLatch(events) { haptics.play(.keyTap) }      // a whole press: no touch has tapped for it
         events.forEach(send)
         if HeldCap.spendsLatch(events) { spendLatch() }
     }
@@ -1957,9 +1960,11 @@ struct KeyRow: View {
         modifierHold = ModifierHold()
     }
 
+    private var haptics: TrackpadHaptics { .shared }
+
     /// `flag` locked, with a tap of the Taptic Engine where there is one (an iPhone's) the first time.
     private func lock(_ flag: KeyModifiers) {
-        if !locked.contains(flag) { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+        if !locked.contains(flag) { haptics.play(.modifierLock) }
         (latched, locked) = ModifierLock.held(flag, latched: latched, locked: locked)
         note("modifier \(flag.rawValue) locks")
     }
@@ -1967,6 +1972,7 @@ struct KeyRow: View {
     /// escape, tab and the arrows: down and up, carrying whatever is latched, and the latch is
     /// spent — ⌥← is one tap on opt then one on the left arrow.
     private func press(_ usage: UInt16) {
+        haptics.play(.keyTap)
         KeyChord.press(usage, with: latched).forEach(send)
         spendLatch()
     }

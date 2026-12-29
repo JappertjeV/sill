@@ -157,6 +157,8 @@ enum SettingsMenus {
         case sendAudio, camera, microphone
         // Touch and Trackpad.
         case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, gestures, pinch
+        /// Laptop Widget Layout on an iPhone Duo, which opens its editor (LaptopWidgetEditor): the laptop pose's 5 × 3 widgets.
+        case laptopWidgets
         // Bar and Keys.
         /// Key Row, which opens its editor (KeyRowEditor); then the row's switches: Arrow Keys, Function Keys and Standard Function
         /// Keys, Sound Key, Hold to Lock Modifiers.
@@ -247,7 +249,7 @@ enum SettingsMenus {
                     .smoothing, .evenMotion, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds]
         // In the order its name says them.
         case .sound: return [.sendAudio, .camera, .microphone]
-        case .touch: return [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .gestures, .pinch]
+        case .touch: return [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .gestures, .pinch, .laptopWidgets]
         // The keys, then the bar's buttons and thumbnails. Start in Full Screen and Shake to Show Controls stay on Picture and
         // Display, where they were (Noah, 2026-12-27).
         case .bar: return [.keyRow, .rowKeys, .hideAa, .thumbnailHold, .hideThumbnails]
@@ -311,6 +313,10 @@ enum SettingsMenus {
         var touchMode = true
         /// Set Up Sill Again, in the tour's group (not on a Mac that runs the iPad app, which has no first-time setup).
         var setup = false
+        /// Take the Tour and What's New, the stream screen's: Trackpad Only has neither.
+        var tours = true
+        /// This device has a Taptic Engine (Trackpad Haptics); its Strength, while that is on.
+        var haptics = false, hapticStrength = false
         var clipboard = false
         var sendFiles = false
         var getFiles = false
@@ -383,7 +389,7 @@ enum SettingsMenus {
         case .liveActivities: return h.liveActivities
         case .appIcon: return h.appIcon
         case .cameraCorner: return h.aroundCamera
-        case .hingeDown: return h.duo
+        case .hingeDown, .laptopWidgets: return h.duo
         case .laptopKeys: return h.laptopKeyboard
         case .language: return h.language
         case .tips: return h.tips
@@ -478,6 +484,7 @@ enum SettingsMenus {
             add(String(localized: "scrolling", comment: "In the line under Touch and Trackpad: Reverse Scrolling"))
             add(String(localized: "gestures", comment: "In the line under Touch and Trackpad: Three-Finger Gestures"))
             add(String(localized: "pinch", comment: "In the line under Touch and Trackpad: what Pinch does"))
+            add(String(localized: "laptop widgets", comment: "In the line under Touch and Trackpad: Laptop Widget Layout"), h.duo)
         case .bar:
             add(String(localized: "your keys"))
             add(String(localized: "arrow keys"), h.arrowKeys)

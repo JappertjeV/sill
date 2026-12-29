@@ -157,7 +157,7 @@ final class DeviceIdleTimer {
         var windows: [DeviceIdlePolicy.Window] = []
         for i in entries.indices {
             guard let client = entries[i].client, let window = entries[i].window else { continue }
-            let streaming = DeviceIdlePolicy.inUse(connected: client.connected, streams: client.active != .none,
+            let streaming = DeviceIdlePolicy.inUse(connected: client.connected, streams: client.active != .none || client.trackpadOnly,
                                                    camera: client.cameraLook.capturing, microphone: client.micRuns)
             let front = window.windowScene?.activationState == .foregroundActive
             if !front { entries[i].frontSince = nil } else if entries[i].frontSince == nil { entries[i].frontSince = now }
@@ -217,9 +217,6 @@ struct StreamScreen: View {
     @State private var locked: KeyModifiers = []
     /// The page the key row was left on, for the row another way up or on the iPhone Duo's other display makes.
     @State private var keyRowPlace = KeyRowPlace()
-    /// Hold to Lock Modifiers (Settings › This iPad › Keys; ModifierLock.switchKey): turned off, every lock
-    /// is let go (ModifierLock.switchedOff).
-    @AppStorage(ModifierLock.switchKey) private var holdToLock = ModifierLock.defaultOn
     /// The bar's Keyboard button drives the overlay's first responder through this.
     @State private var overlay = InputOverlayProxy()
     /// The Aa control's text scale, device points per Mac point; nil means the Mac window has never
@@ -801,10 +798,6 @@ struct StreamScreen: View {
             // the Apps list, which lies over the picture, and down to the screen's foot with anything else.
             .modifier(OwnFieldPlace(screen: ownFieldScreen(geo, fold: layout == .portrait ? LaptopScreen.place(geo.size, fold: posed.info(in: geo.size)) : nil)))
             .environment(\.largerPictureOffered, offersLarger)
-            // Whether the Mac takes a pinch, for every trackpad on this screen (TrackpadView: Pinch's Zoom on ‹Mac›).
-            .environment(\.macTakesPinch, PinchRouting.macTakes(client.hostPinch))
-            // And the function row's icons, for every key row on it (KeyRow: Function Keys).
-            .environment(\.macTakesSpecialKeys, SpecialKey.macTakes(client.hostSpecialKeys))
             .environment(\.keyRowPlace, keyRowPlace)
             #if DEBUG
             // The console's line for the gates: what Larger Picture's rule made of the switch and of
@@ -848,20 +841,7 @@ struct StreamScreen: View {
         .modifier(SlowMotion())
         #endif
         .onAppear {
-            // Where the software keyboard is, from now on: the laptop pose's key row follows it (#215).
-            _ = KeyboardFrameMonitor.shared
-            // A click, a key, a pick, a menu item or a gesture from anywhere on this screen, before it
-            // goes out: the input view sends what is still composed, then forgets what was typed, which
-            // dictation and an input method may revise (#138).
-            let proxy = overlay
-            client.onCaretMayMove = { [weak proxy] in
-                proxy?.caretMayHaveMoved()
-                proxy?.textFields.personMoves()     // Word Suggestions forgets the word being tapped
-            }
-            // Keyboard for Text Fields: the Mac's text fields and the person's clicks, for the keyboard.
-            client.onTextField = { [weak proxy] in proxy?.textFields.took($0) }
-            proxy.textFields.took(client.textPlace)
-            proxy.textFields.fullScreen = chromeHidden
+            overlay.textFields.fullScreen = chromeHidden
             // A fresh connection starts on the Desktop (the client asks for it as soon as the host
             // reports nothing streaming), so the drawer stays closed until the user opens it.
             sendViewport()
@@ -894,13 +874,7 @@ struct StreamScreen: View {
         // zooms, so nothing could undo a zoom made before; it is the whole picture again as the choice changes,
         // or as a Mac that takes the pinch comes or goes (the review of #261: a picture left stuck zoomed).
         .onChange(of: fingersPinch) { _, _ in zoom.reset() }
-        // A hardware keyboard (docs/hardware-keyboard-plan.md §2): the input view takes the keyboard by
-        // itself while one is attached and nothing open takes it, never as the person's own.
-        .onReceive(HardwareKeyboardMonitor.shared.$attached) { overlay.update(attached: $0) }
-        .onChange(of: keyboardTakers, initial: true) { _, takers in
-            overlay.update(takers: takers)
-            client.gamepadCovered = !takers.isEmpty      // game controllers go neutral under Settings, the tour… (GamepadPolicy)
-        }
+        .modifier(StreamInputWiring(client: client, overlay: overlay, takers: keyboardTakers, latched: $latched, locked: $locked))
         // Rotation animates, and a Mac window resize restarts the stream, so let the size settle.
         // (While `coverSpace` is what the Mac is told, the picture's own frame says nothing: it moves for iOS's disc.)
         .onChange(of: panels.now) { _, _ in if coverSpace == .zero { sendViewport(after: 0.25) } }
@@ -909,11 +883,6 @@ struct StreamScreen: View {
         .onChange(of: coverSpace) { _, _ in sendViewport(after: 0.25) }
         // Same wait for Aa: cycling from Off to 0.8× passes three sizes nobody wants the Mac to try.
         .onChange(of: textScale) { _, _ in sendViewport(after: 0.25) }
-        // Hold to Lock Modifiers turned off (Settings): every lock on the key row is let go, as a tap on its
-        // cap lets it go; a modifier only latched stays for its one use (ModifierLock.switchedOff, #268).
-        .onChange(of: holdToLock) { _, on in
-            if !on { (latched, locked) = ModifierLock.switchedOff(latched: latched, locked: locked) }
-        }
         // Full screen: the interface comes back by itself whenever something needs it (FullScreenPolicy.mustShow).
         // Shake to Show Controls turned on or off (Settings): Shake to Undo follows while hidden.
         .onChange(of: shakeShowsControls) { _, _ in applyShakeToUndo() }
@@ -3103,7 +3072,7 @@ struct LinkLineView: View {
 
 /// "Sound is off for every device" (SoundKey) or what a key the Mac did has to say (KeyRowMac) over the picture, its symbol before it, `top` from the picture's top and in its
 /// middle; on the Duo half folded like a book, on the leading page, as the link's line. It takes no touch.
-private struct NoticeLine: View {
+struct NoticeLine: View {
     let symbol: String
     let text: String
     let top: CGFloat
@@ -4732,3 +4701,52 @@ struct HarnessPictureFill: View {
     }
 }
 #endif
+
+/// What any screen with the input view owes the Mac's keyboard, its text fields and its key row, whether it shows the
+/// picture (StreamScreen) or not (TrackpadOnlyScreen). One place, since Trackpad Only first came with half of it: keys
+/// typed in its Settings went to the Mac, and a hardware keyboard attached there was never taken.
+struct StreamInputWiring: ViewModifier {
+    /// Observed, or what the Mac takes would stay as it was when the screen came: the modifier's other values do not change.
+    @ObservedObject var client: StreamClient
+    let overlay: InputOverlayProxy
+    /// What is open over the screen that takes the keyboard.
+    let takers: Set<HardwareKeyboardPolicy.Taker>
+    @Binding var latched: KeyModifiers
+    @Binding var locked: KeyModifiers
+    @AppStorage(ModifierLock.switchKey) private var holdToLock = ModifierLock.defaultOn
+
+    func body(content: Content) -> some View {
+        content
+            // Whether the Mac takes a pinch, for every trackpad on this screen (TrackpadView: Pinch's Zoom on ‹Mac›).
+            .environment(\.macTakesPinch, PinchRouting.macTakes(client.hostPinch))
+            // And the function row's icons, for every key row on it (KeyRow: Function Keys).
+            .environment(\.macTakesSpecialKeys, SpecialKey.macTakes(client.hostSpecialKeys))
+            .onAppear {
+                // Where the software keyboard is, from now on: the laptop pose's key row follows it (#215).
+                _ = KeyboardFrameMonitor.shared
+                // A click, a key, a pick, a menu item or a gesture from anywhere on this screen, before it
+                // goes out: the input view sends what is still composed, then forgets what was typed, which
+                // dictation and an input method may revise (#138).
+                let proxy = overlay
+                client.onCaretMayMove = { [weak proxy] in
+                    proxy?.caretMayHaveMoved()
+                    proxy?.textFields.personMoves()     // Word Suggestions forgets the word being tapped
+                }
+                // Keyboard for Text Fields: the Mac's text fields and the person's clicks, for the keyboard.
+                client.onTextField = { [weak proxy] in proxy?.textFields.took($0) }
+                proxy.textFields.took(client.textPlace)
+            }
+            // A hardware keyboard (docs/hardware-keyboard-plan.md §2): the input view takes the keyboard by
+            // itself while one is attached and nothing open takes it, never as the person's own.
+            .onReceive(HardwareKeyboardMonitor.shared.$attached) { overlay.update(attached: $0) }
+            .onChange(of: takers, initial: true) { _, takers in
+                overlay.update(takers: takers)
+                client.gamepadCovered = !takers.isEmpty      // game controllers go neutral under Settings, the tour… (GamepadPolicy)
+            }
+            // Hold to Lock Modifiers turned off (Settings): every lock on the key row is let go, as a tap on its
+            // cap lets it go; a modifier only latched stays for its one use (ModifierLock.switchedOff, #268).
+            .onChange(of: holdToLock) { _, on in
+                if !on { (latched, locked) = ModifierLock.switchedOff(latched: latched, locked: locked) }
+            }
+    }
+}

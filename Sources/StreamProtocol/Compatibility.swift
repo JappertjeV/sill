@@ -168,6 +168,9 @@ public struct Hello: Codable, Sendable, Equatable {
     /// 1 from a device that takes editable focus (kind 64, TextFocus.swift). Nil from every older device:
     /// a host sends it no kind 64. Said whatever the device's own Keyboard for Text Fields says (TextFocusAsk).
     public var textFocus: Int?
+    /// 1 from a device that reads laptop widget state (kind 69, Widgets.swift): a host sends it kind 69,
+    /// and only to it, while it is subscribed. Nil from every device before it: a host sends it none.
+    public var widgets: Int?
 
     /// 1 from a device whose screen shows HDR (`HDRWire.generation`, HDR.swift): a host may send it a 10-bit picture. Nil from
     /// one whose screen can't, and from every device before it: while one is connected, every device gets the 8-bit picture.
@@ -182,6 +185,10 @@ public struct Hello: Codable, Sendable, Equatable {
     /// the Mac, and a host before it skips the key. Set after the initializer.
     public var appIcon: String?
 
+    /// 1 from a device connecting directly in Trackpad Only mode (`TrackpadOnly.generation`, issue #551):
+    /// a host that supports it registers the session as trackpad-only from admission, avoiding unnecessary
+    /// thumbnail warmup or capture. Older hosts skip the key. Set after the initializer.
+    public var trackpadOnly: Int?
     /// 1 from a device that proves a post-quantum identity on each connection and reads the Mac's proof (kind 66,
     /// QuantumIdentity.swift); 0 from one whose system has no ML-DSA (before iOS 26), which so says it is the system. Nil from
     /// every device before. A host sends kind 66 only to one that says 1 or more. Set after the initializer.

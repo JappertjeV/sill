@@ -15,7 +15,9 @@ if let pen { deliver(pen: pen, in: .null, from: sender) } | return  ## let go of
 if await startOnVirtualDesktop(ObjectIdentifier(connection)) { return }  ## done
 guard !synthetic || catalog.testDisplays != nil else { return }  ## TEST ONLY: a test pattern has no next display
 if await launchOnVirtualDesktop(req.bundleID, asker: ObjectIdentifier(connection)) { return }  ## done
-deliver(event, in: .null, from: device) | return  ## delivered: the up of what the Mac has down
+guard !synthetic, let command = WidgetCommand.read(message.payload) else { return }  ## not input: a laptop widget's command that does not decode, or on a synthetic host
+widgets.received(command, from: connection) | return  ## handed on: the device wants no more of the widgets
+guard !lockReading.locked, !arrived.locked else { return }  ## not input: a laptop widget's command, whose list went from the device with the lock
 deliver(pen: pen, in: .null, from: device) | return  ## delivered: what lets the pen go
 keyframeRequestDrops.count("keyframes") | return  ## not input; a line a minute
 print("Test keyframes: ignored a keyframe request from \(deviceName(connection)) (\(keyframeRequestsToIgnore) more to ignore).") | return  ## TEST ONLY, not input
@@ -33,6 +35,9 @@ server.send(settingsMessage(settingsState(for: id, answering: change.token)), to
 guard let r = Wire.decode(FetchMenu.self, from: message.payload) else { return }  ## not input: a menu to show, whose device asks again
 guard let ask = AppDatesAsk.read(message.payload), !lockReading.locked, !arrived.locked else { return }  ## not input: the Apps list’s dates
 
+@ StreamCoordinator.swift @ private func routeInput(
+deliver(event, in: .null, from: device) | return  ## delivered: the up of what the Mac has down
+
 @ StreamCoordinator.swift @ private func dictatedBreak(
 if b.isChecked { return checkedCorrection(b, from: connection) }  ## handed on: looked at when its turn comes, and the device told where it goes nowhere
 for event in b.events { deliver(event, in: rect, from: device) } | return  ## delivered
@@ -41,13 +46,13 @@ for event in b.events { deliver(event, in: rect, from: device) } | return  ## de
 default: | break  ## counted at its top, in.locked or lock.refused
 
 @ StreamCoordinator.swift @ private func deliver(_ event: InputEvent
-if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.append(.input(event, rect, device)); return }  ## held until the app is in front, then releaseHeldInput
+if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.append(.input(event, rect, scale, device)); return }  ## held until the app is in front, then releaseHeldInput
 
 @ StreamCoordinator.swift @ private func deliver(pen: PenInput
 if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.append(.pen(pen, rect, device)); return }  ## held until the app is in front, then releaseHeldInput
 
 @ StreamCoordinator.swift @ private func releaseHeldInput(
-if nowhere || gone(ObjectIdentifier(connection)) || lockReading.locked || currentSourceRect() == nil { dropChecked(connection); continue }  ## counted there, in.correction.dropped, and the device is told: its letters stay as they were
+dropChecked(connection) | continue  ## counted there, in.correction.dropped, and the device is told: its letters stay as they were
 return lookThenType(b, from: connection)  ## handed on; the rest is held anew behind it until its look is over
 2× else { Stats.shared.bump(gone(device) ? "in.revoked" : lockReading.locked ? "in.locked" : "in.away") } | continue  ## counted there
 
@@ -57,6 +62,7 @@ case .pointer(let action, _, _): guard action == .leftDown || action == .rightDo
 case .scrollGesture(let phase, _, _, _): guard phase == .began else { return }; needsFocus = false  ## brings nothing forward; it goes on
 case .magnify(let phase, _, _, _), .rotate(let phase, _, _, _): guard phase == .began else { return }; needsFocus = false  ## brings nothing forward; it goes on
 case .key(_, let down, _): guard down else { return }; needsFocus = true  ## an up brings nothing forward; it goes on
+case .trackpadMove: return  ## the pad's own, for the Mac's pointer: it raises no window, and goes on
 case .specialKey(let name, _): guard SpecialKey(rawValue: name).map(SpecialKeys.needsFocus) == true else { return }; needsFocus = true  ## the key is macOS’s own; it goes on
 if case .pointer = event { LostInputs.count(.forwardUnlooked, from: device) } | return  ## a burst’s later keys and scroll ticks, which go on; a click is counted there, win.forwardUnlooked
 if !staged, isAway(id), let w = catalog.window(id: id) { comesBack(w, at: now); return }  ## comesBack: held until its Space is back, or counted as in.away
@@ -77,6 +83,7 @@ if choice.way == .click, titleBarLanded(choice, at: top?.at ?? .zero, from: id, 
 guard let fingers = frame.touches else { return }  ## a message that only says the device’s Touch Mode
 
 @ InputInjector.swift @ func apply(_ event: InputEvent
+case .trackpadMove: | break  ## a place by now (TrackpadPointer.land); one that is not has none, and is counted there
 if heldFromOwnMenu(event) { return }  ## counted there, in.ownKeys, and said once a run (DeviceKeys)
 
 @ InputInjector.swift @ private func post(_ event: CGEvent)
@@ -94,6 +101,9 @@ if !dryRun { checkKeyModifiersLeft(check.id, key: stroke.virtualKey); continue }
 
 @ InputInjector.swift @ func chord(
 guard posted else { return }  ## a dry run, counted by post, in.dry
+
+@ InputInjector.swift @ private func specialKey(
+if key == .dictation, !dryRun { startDictation(modifiers: modifiers, from: device); return }  ## done: by the front app's own menu item
 
 @ InputInjector.swift @ private func remindAboutAccessibilityIfNeeded(
 guard !AXIsProcessTrusted() else { return }  ## Accessibility is on: nothing is lost
@@ -156,8 +166,14 @@ setOwnPointer(CGPoint(x: reading.x, y: reading.y), .pencil) | return true  ## se
 @ InputOverlay.swift @ private func pointerBegan(
 if touch.type == .pencil, pencilDown(reading(of: touch, clamped: false), at: touch.timestamp) { return }  ## sent as a pen
 
+@ TrackpadView.swift @ @objc private func handleTap(
+guard stroke.tapClicks else { return }  ## the stroke's own click went already, or it was a drag's end
+
+@ TrackpadView.swift @ @objc private func handleTwoFingerTap(
+guard stroke.twoFingerTapClicks else { return }  ## the same
+
 @ TrackpadView.swift @ @objc private func handleLongPress(
-guard dragging else { return }  ## the hold never began, which its beginning said
+guard holding else { return }  ## the hold never began, which its beginning said
 default: | break  ## a state that says nothing
 
 @ TrackpadView.swift @ private func sendPadPinch(
@@ -165,6 +181,8 @@ guard !pinchStroke.macSteps.isEmpty else { return }  ## nothing to send
 return (Double(cursor.x), Double(cursor.y))  ## the closure’s own value
 
 @ StreamClient.swift @ private func sendInput(
+trackpadBluetooth.send(event) | return  ## sent, over Bluetooth
+if case .trackpadMove(let dx, let dy) = event { self.sendTrackpadMove(dx: dx, dy: dy); return }  ## sent, added to the move that still waits
 KeyChord.usPress(character, with: KeyModifiers(rawValue: modifiers)).forEach { sendInput($0, byPerson: byPerson) } | return  ## sent, as the keys an older Mac takes
 default: break  ## every other input: goes on
 guard let self else { return }  ## the client is gone

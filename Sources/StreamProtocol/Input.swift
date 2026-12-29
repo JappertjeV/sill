@@ -70,6 +70,12 @@ public enum InputEvent: Codable, Hashable {
     /// the message, so it gets the plain F1 to F12 (`key`).
     case specialKey(name: String, modifiers: UInt64)
 
+    /// Relative pointer movement from a device that is only the Mac's trackpad (`TrackpadOnly`, issue #551):
+    /// `dx` and `dy` are fractions of the width of the Mac's main display (`HostSettingsState.pointerDisplayWidth`),
+    /// whichever display the pointer is on, positive dx right and positive dy down. Sent only to a host whose window list says
+    /// `trackpadPointer` 1 or more while Trackpad Only is on: an older host cannot decode the case and would drop the message.
+    case trackpadMove(dx: Double, dy: Double)
+
     /// One press, down and up, of a combination by the character of its key: ⌘Z is "z" with ⌘, and the Mac presses the key
     /// that types it on its own keyboard layout, as its menus go by (CombinationKeys, Sources/SillHost). `key` names a key by
     /// its place on a US keyboard, so there ⌘Z closed the window on a Mac with a French keyboard, whose W is in that place.

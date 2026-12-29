@@ -164,7 +164,9 @@ public enum StreamMessageKind: UInt8 {
     //   65        what a device takes of the stream now (`deviceTakes`, a case below)
     //   66        the post-quantum identity's proof (`identityProof`, a case below since branch pqc-identity)
     //   67        the keys the Mac does itself (`macKey`, a case below)
-    //   68–249    free
+    //   68        Trackpad Only's Bluetooth trial (`trackpadBluetooth`, a case below)
+    //   69        the laptop widgets (`widgets`, a case below)
+    //   70–249    free
     //   250–254   never a kind: kept for the checks' mutants to renumber kinds onto (docs/audio-plan.md §3.1)
     // The device's microphone as a microphone on the Mac (Microphone.swift, docs/microphone-plan.md; #191's
     // feature, redone, on the number the 2026-11-18 overview holds for it). Older hosts map it to `.unknown`
@@ -236,6 +238,17 @@ public enum StreamMessageKind: UInt8 {
                              // one that the Mac's window list names (`macKeys`); host → that device JSON MacKeyAnswer, one for
                              // each ask, and a toggle it asked about that changed since. Only from a paired device; refused
                              // while the Mac is locked. A press is a person at the device, a look is not (DisplayWake)
+    // Trackpad Only's Bluetooth trial (TrackpadBluetooth.swift), 68: the lowest number free on 2026-12-29 (it was 66 on its
+    // branch until main took that). Older readers map it to `.unknown` and skip it.
+    case trackpadBluetooth = 68 // both ways, paired local session only: JSON TrackpadBluetooth.Control (a request, its offer, a
+                             // stop), only to a host whose window list says `trackpadBluetooth` 1 or more; a host sends it
+                             // only in answer to one
+    // Laptop widgets (Widgets.swift): the Mac's output volume and Spotify, 69, the lowest number free after
+    // the trial's 68. Older readers map it to `.unknown` and skip it.
+    case widgets = 69        // both ways: device → host JSON WidgetCommand (subscribe, volume, mute, Spotify
+                             // transport), only to a host whose window list says `widgets` 1 or more; host → device
+                             // JSON WidgetState (volume, mute, Spotify track/state/artwork), only to a device whose hello
+                             // says `widgets` 1 or more and that subscribed. None while the Mac is locked.
     case unknown = 255       // never sent: what parseHeader yields for a kind this build does not know
 }
 

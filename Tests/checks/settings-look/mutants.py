@@ -80,7 +80,7 @@ MUTANTS = [
     ("E1 the first screen made anew at every move", G, "            first\n                .still(!moves)", "            first\n                .id(open)\n                .still(!moves)"),
     ("E2 the first screen's insides animated by the slide", G, "            first\n                .still(!moves)\n", "            first\n"),
     ("E2b a page's swipe back taken by the one under it too", G, "active: open && !covered,", "active: open,"),
-    ("E2c a nested page never slides", P, "nests: page == .connection || page == .bar,", "nests: false,"),
+    ("E2c a nested page never slides", P, "nests: page == .connection || page == .bar || page == .touch,", "nests: false,"),
     ("E3 the page's insides animated by the slide", G, "                    .scrollDisabled(pull > 0)\n                    .still(!nests)\n", "                    .scrollDisabled(pull > 0)\n"),
     ("E4 the page reaching for the safe area as it goes", G, ".background { Palette.bar.ignoresSafeArea(edges: .vertical) }", ".background { Palette.bar.ignoresSafeArea() }"),
     ("E5 the first screen touched under a page", G, "                .allowsHitTesting(!open)\n", ""),

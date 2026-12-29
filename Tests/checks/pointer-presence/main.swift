@@ -3,7 +3,7 @@ import Foundation
 
 // H3 of docs/pointer-visibility-plan.md, the device's part: PointerPresence, PointerFeedState and
 // PointerFeed, and PadCursor (iOSClient/PointerPresence.swift), compiled on their own:
-//   swiftc -O iOSClient/PointerPresence.swift Tests/checks/pointer-presence/main.swift -o check
+//   swiftc -O iOSClient/PointerPresence.swift iOSClient/TrackpadMotion.swift Tests/checks/pointer-presence/main.swift -o check
 var failures = 0, checks = 0
 func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) {
     checks += 1
@@ -737,6 +737,132 @@ check(TrackpadSpeed.footnote(device: "iPad", isiOSAppOnMac: true) == speedWords 
 check(TrackpadSpeed.footnote(device: "iPhone", isiOSAppOnMac: false).contains("in Trackpad mode") == TouchMode.offered(isiOSAppOnMac: false)
       && TrackpadSpeed.footnote(device: "iPad", isiOSAppOnMac: true).contains("Trackpad mode") == TouchMode.offered(isiOSAppOnMac: true),
       "the footnote names Trackpad mode exactly where Settings offers Touch Mode")
+
+// MARK: How motion starts and accelerates (TrackpadMotion.swift)
+
+for pictureless in [false, true] {
+    check(TrackpadStrokeStart.after(pt(1, 1), pictureless: pictureless) == .waiting, "a small motion at touch-down moves nothing")
+    check(TrackpadStrokeStart.after(pt(0, -2), pictureless: pictureless) == .waiting, "nor one at the dead zone's edge")
+}
+check(TrackpadStrokeStart.after(pt(-3, 4), pictureless: false) == .moves(pt(-3, 4)),
+      "with a picture the pointer makes up the whole of the travel, as before Trackpad Only")
+check(TrackpadStrokeStart.after(pt(9, 0), pictureless: true) == .anchors,
+      "without one the first sample past the dead zone moves nothing, however far it is")
+// Double-Tap Drag Speed: stored gap clamps to the slider range and falls back to 0.3 s.
+check(TrackpadTapDrag.gap(nil) == 0.3 && TrackpadTapDrag.gap("0.5") == 0.3,
+      "unset or non-number gaps use the 0.3 s default")
+check(TrackpadTapDrag.gap(NSNumber(value: 0.05)) == 0.15 && TrackpadTapDrag.gap(NSNumber(value: 5)) == 0.9
+      && TrackpadTapDrag.gap(NSNumber(value: Double.nan)) == 0.3,
+      "out-of-range and non-finite gaps clamp or fall back")
+check(TrackpadTapDrag.label(0.3) == "300 ms" && TrackpadTapDrag.label(0.15) == "150 ms",
+      "the row shows the gap in milliseconds")
+// Mac Tracking Speed: Apple's HIDAccelCurves parametric curve at tracking speed 1.0 (96 * f(v) Mac points/s
+// for a finger speed of v inches/s), fed at 65% speed after hardware calibration; the three segments meet,
+// direction is kept, Trackpad Speed scales it.
+check(TrackpadMacTracking.curve(0) == 0 && abs(TrackpadMacTracking.curve(1) - (0.92 + 1.15 * 1.15 + 0.18 * 0.18 * 0.18)) < 1e-6,
+      "the first segment is lin*x + (par*x)^2 + (cub*x)^3")
+var lastCurve: CGFloat = 0, curveRises = true
+for v in stride(from: CGFloat(0), through: 60, by: 0.25) {
+    let f = TrackpadMacTracking.curve(v)
+    if f < lastCurve - 1e-9 { curveRises = false }
+    lastCurve = f
+}
+check(curveRises, "the curve rises monotonically across all three segments")
+let at7 = TrackpadMacTracking.curve(7.0), below7 = TrackpadMacTracking.curve(6.999), above7 = TrackpadMacTracking.curve(7.001)
+check(abs(at7 - below7) < 0.05 && abs(above7 - at7) < 0.05, "the polynomial meets its tangent at 7 in/s")
+let at16 = TrackpadMacTracking.curve(16.0), above16 = TrackpadMacTracking.curve(16.001)
+check(abs(above16 - at16) < 0.05, "the tangent meets the square-root segment at 16 in/s")
+check(TrackpadMacTracking.pointerSpeed(1) == 96 * TrackpadMacTracking.curve(1), "Mac points/s is 96 times the curve")
+do {
+    var tracking = TrackpadMacTracking()
+    var slow = CGPoint.zero
+    for i in 0..<40 { slow = tracking.step(dx: 2, dy: 0, at: 1.000 + Double(i) * 0.016, displayWidth: 2560) }
+    let slowSpeed = 2 / 0.016 / TrackpadMacTracking.pointsPerInch
+    let slowExpected = TrackpadMacTracking.pointerSpeed(slowSpeed * TrackpadMacTracking.velocityScale) * 0.016
+    check(slow.y == 0 && abs(slow.x * 2560 - slowExpected) < 1,
+          "a slow steady move follows Apple's curve for its inches/s")
+    tracking.reset()
+    var fast = CGPoint.zero
+    for i in 0..<30 { fast = tracking.step(dx: 16, dy: 0, at: 2.0 + Double(i) * 0.008, displayWidth: 2560) }
+    let fastSpeed = 16 / 0.008 / TrackpadMacTracking.pointsPerInch
+    let fastExpected = TrackpadMacTracking.pointerSpeed(fastSpeed * TrackpadMacTracking.velocityScale) * 0.008
+    check(abs(fast.x * 2560 - fastExpected) < 1, "a fast move follows Apple's curve for its inches/s")
+    check(fast.x / 16 > slow.x / 2 * 4, "a fast stroke moves much further per point than a slow one")
+    var diagonal = TrackpadMacTracking()
+    let d = diagonal.step(dx: -3, dy: 4, at: 1, displayWidth: 2560)
+    check(abs(d.x / d.y + 3.0 / 4.0) < 1e-9 && d.x < 0 && d.y > 0, "acceleration keeps the stroke's direction")
+    diagonal.reset()
+    var scaled = TrackpadMacTracking()
+    let plain = diagonal.step(dx: 5, dy: 0, at: 1, displayWidth: 2560)
+    let faster = scaled.step(dx: 5, dy: 0, at: 1, displayWidth: 2560, scale: TrackpadSpeed(tenths: 14))
+    check(abs(faster.x - 1.4 * plain.x) < 1e-12, "Trackpad Speed scales the Mac curve (1.4x is 1.4 times 1.0x)")
+    var wide = TrackpadMacTracking()
+    let onWide = wide.step(dx: 5, dy: 0, at: 1, displayWidth: 1470)
+    var narrow = TrackpadMacTracking()
+    let onNarrow = narrow.step(dx: 5, dy: 0, at: 1, displayWidth: 2560)
+    check(abs(onWide.x * 1470 - onNarrow.x * 2560) < 1e-9, "the fraction is compensated by the Mac's display width")
+}
+
+// Time: the finger's real speed whatever the samples' spacing, and the easy start at a stroke's start alone.
+do {
+    typealias M = TrackpadMacTracking
+    /// Mac points moved by a stroke of `speed` points a second, sampled at `times` after its anchor.
+    func travel(_ speed: Double, _ times: [Double]) -> CGFloat {
+        var m = M(), last = 5.0, sum: CGFloat = 0
+        m.anchor(at: last)
+        for t in times {
+            sum += m.step(dx: CGFloat((5 + t - last) * speed), dy: 0, at: 5 + t, displayWidth: 1000).x * 1000
+            last = 5 + t
+        }
+        return sum
+    }
+    func every(_ hz: Double, for seconds: Double) -> [Double] { (1...Int((seconds * hz).rounded())).map { Double($0) / hz } }
+    for speed in [20.0, 300, 1500] {
+        let at120 = travel(speed, every(120, for: 1)), at60 = travel(speed, every(60, for: 1))
+        check(abs(at120 - at60) / at120 < 0.03, "\(speed) pt/s goes as far at 60 Hz as at 120: \(at60), \(at120)")
+        let steady = M.pointerSpeed(CGFloat(speed) / M.pointsPerInch * M.velocityScale)
+        check(abs(at120 - steady) / steady < 0.03, "\(speed) pt/s: the curve's speed: \(at120), \(steady)")
+        // A main thread that held up a sample for 40 ms, or a slow finger whose samples are that far apart.
+        let hitch = travel(speed, every(120, for: 0.5) + [0.54] + every(120, for: 0.46).map { 0.54 + $0 })
+        check(abs(hitch - at120) / at120 < 0.03, "\(speed) pt/s loses nothing in a 40 ms gap: \(hitch), \(at120)")
+        let sparse = travel(speed, every(20, for: 1))
+        check(abs(sparse - at120) / at120 < 0.08, "\(speed) pt/s sampled every 50 ms is as fast: \(sparse), \(at120)")
+    }
+    // The start: 40% of the speed, over the anchor's real time.
+    for interval in [1.0 / 120, 1.0 / 60] {
+        var m = M()
+        m.anchor(at: 5)
+        let first = m.step(dx: CGFloat(300 * interval), dy: 0, at: 5 + interval, displayWidth: 1000).x * 1000
+        let want = M.pointerSpeed(300 / M.pointsPerInch * M.startShare * M.velocityScale) * CGFloat(interval)
+        check(abs(first - want) < 1e-9, "a stroke's first move is eased, timed from its anchor: \(first), \(want)")
+        check(abs(m.step(dx: 0, dy: 0, at: 6, displayWidth: 1000).x) == 0, "no travel moves nothing")
+    }
+    // The feel, in numbers: Mac points for each of the finger's, once it is under way, and a first move's.
+    for (speed, gain) in [(20.0, 0.461), (141, 0.789), (600, 2.046)] {
+        let got = travel(speed, every(120, for: 2)) - travel(speed, every(120, for: 1))
+        check(abs(got / CGFloat(speed) - gain) < 0.005, "\(speed) pt/s moves the pointer \(gain) times as far: \(got / CGFloat(speed))")
+    }
+    let eased = travel(300, [1.0 / 120]) * 120 / 300
+    check(abs(eased - 0.293) < 0.005, "and a stroke's first move at 300 pt/s 0.29 times, not 1.22: \(eased)")
+    // Half the way to a new speed in one sample at 120 Hz.
+    var m = M()
+    m.anchor(at: 5)
+    for i in 1...60 { _ = m.step(dx: 1, dy: 0, at: 5 + Double(i) / 120, displayWidth: 1000) }
+    let quick = m.step(dx: 3, dy: 0, at: 5 + 61.0 / 120, displayWidth: 1000).x * 1000
+    let half = M.pointerSpeed(240 / M.pointsPerInch * M.velocityScale) / 120
+    check(abs(quick - half) < 0.01, "the speed is smoothed as it was at 120 Hz: \(quick), \(half)")
+    // Clocks and sizes that are none.
+    var back = M()
+    _ = back.step(dx: 5, dy: 0, at: 5, displayWidth: 1000)
+    for time in [5.0, 4.0] {
+        let p = back.step(dx: 5, dy: 0, at: time, displayWidth: 1000)
+        check(p.x.isFinite && p.x > 0 && p.x < 0.1, "a clock that stands still or goes back flings nothing")
+    }
+    for width in [CGFloat.zero, -1, .nan] {
+        check(back.step(dx: 5, dy: 0, at: 9, displayWidth: width) == .zero, "a display with no width moves nothing")
+    }
+    check(back.step(dx: .nan, dy: 0, at: 9, displayWidth: 1000) == .zero, "nor does travel that is no number")
+}
 
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

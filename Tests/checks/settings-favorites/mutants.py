@@ -15,7 +15,7 @@ MUTANTS = [
     # The names.
     ("A1 a name changed", F, "case sendAudio, mute,", 'case sendAudio, mute = "silence",'),
     ("A2 a setting in another group", F, "case .sendAudio, .mute: return .sendAudio", "case .sendAudio, .mute: return .camera"),
-    ("A3 the menus' order left", F, "case touchMode, trackpadSpeed, holdThenDrag,", "case trackpadSpeed, touchMode, holdThenDrag,"),
+    ("A3 the menus' order left", F, "case touchMode, trackpadOnly, trackpadSpeed,", "case trackpadOnly, touchMode, trackpadSpeed,"),
     ("A4 the first screen's own can be favorites", F, "var canBeFavorite: Bool { menu != nil }", "var canBeFavorite: Bool { true }"),
     ("A5 a beta without its tag", F, "self == .sendAudio || self == .camera || self == .microphone", "self == .sendAudio || self == .camera"),
     ("A6 a favorite of Arrow Keys sent back to the keyboard's page", F, "case .arrowKeys, .functionKeys, .standardFunctionKeys, .soundKey, .holdToLock: return .rowKeys", "case .arrowKeys, .functionKeys, .standardFunctionKeys, .soundKey, .holdToLock: return .keys"),

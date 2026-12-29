@@ -175,7 +175,11 @@ server.onClientLinkChanged = { _, v in
     print("Link: \(v.state)\(v.reset ? " (reset)" : "") (\(parts.joined(separator: "; ")))")
 }
 #endif
+#if TRACKPAD_ONLY
+server.onClientCountChanged = { n, _ in Stats.shared.activeClients = n }
+#else
 server.onClientCountChanged = { n in Stats.shared.activeClients = n }
+#endif
 #if SILL_AUDIO
 // The sound, as the coordinator follows it: the test tone while Send Audio is on and a device plays it.
 let audio = AudioPipeline()
@@ -191,7 +195,7 @@ server.onAudioListenersChanged = { n in
 #else
 if withAudio { print("--audio needs a build with the sound (Scripts/pacing/build.sh defines SILL_AUDIO)."); exit(2) }
 #endif
-server.onClientConnected = { connection, route, _ in
+func catalog(to connection: NWConnection, route: ClientRoute) {
     // The coordinator hops to the main actor first; so does this.
     DispatchQueue.main.async {
         let now = Date().timeIntervalSince1970
@@ -212,6 +216,11 @@ server.onClientConnected = { connection, route, _ in
         encoder.requestKeyframe()
     }
 }
+#if TRACKPAD_ONLY
+server.onClientConnected = { connection, route, _, _ in catalog(to: connection, route: route) }
+#else
+server.onClientConnected = { connection, route, _ in catalog(to: connection, route: route) }
+#endif
 
 func sendThumbnails() {
     let now = Date().timeIntervalSince1970

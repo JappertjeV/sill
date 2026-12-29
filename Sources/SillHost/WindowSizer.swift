@@ -244,6 +244,7 @@ final class WindowSizer {
             case (.noAnswer, .close): return "no answer in time (the app is busy, or asking about unsaved changes); it may still act"
             case (.noAnswer, .minimize): return "no answer in time (the app is busy); it may still minimize the window"
             case (.noAnswer, .fullScreen): return "no answer in time (the app is busy); it may still take the window in or out of full screen"
+            case (.noAnswer, .focus): return "no answer in time (the app is busy); it may still come forward"
             }
         }
     }
@@ -266,6 +267,10 @@ final class WindowSizer {
         case .fullScreen:
             let leaving = isFullScreen(element)
             return CommandOutcome(AXUIElementSetAttributeValue(element, "AXFullScreen" as CFString, leaving ? kCFBooleanFalse : kCFBooleanTrue))
+        case .focus:
+            let err = AXUIElementPerformAction(element, kAXRaiseAction as CFString)
+            makeKey(element)
+            return CommandOutcome(err)
         }
     }
 

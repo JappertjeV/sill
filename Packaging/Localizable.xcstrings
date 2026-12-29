@@ -7243,6 +7243,7 @@
         }
       }
     },
+    "%lld selected" : {},
     "%lld updated" : {
       "comment" : "Files, in “Sill Folder: 3 added, 1 updated.”",
       "localizations" : {
@@ -13641,6 +13642,7 @@
         }
       }
     },
+    "Bright" : {},
     "Bring Back" : {
       "localizations" : {
         "de" : {
@@ -18401,6 +18403,7 @@
         }
       }
     },
+    "Dictation" : {},
     "Didn’t ask for this? Click Cancel." : {
       "localizations" : {
         "de" : {
@@ -18609,6 +18612,7 @@
         }
       }
     },
+    "Dim" : {},
     "Direct" : {
       "comment" : "How a device reaches the Mac: a direct connection",
       "localizations" : {
@@ -27270,6 +27274,7 @@
         }
       }
     },
+    "Lock Mac" : {},
     "Lock this Mac when the last device leaves" : {
       "localizations" : {
         "de" : {
@@ -27947,6 +27952,7 @@
         }
       }
     },
+    "Mission Control" : {},
     "Move %@ closer to %@." : {
       "localizations" : {
         "de" : {
@@ -28751,6 +28757,7 @@
         }
       }
     },
+    "Mute" : {},
     "Name" : {
       "localizations" : {
         "de" : {
@@ -34911,6 +34918,7 @@
         }
       }
     },
+    "Play / Pause" : {},
     "Player %@." : {
       "localizations" : {
         "de" : {
@@ -37941,6 +37949,7 @@
         }
       }
     },
+    "Reset to Defaults" : {},
     "Resolution" : {
       "localizations" : {
         "de" : {
@@ -39357,6 +39366,7 @@
         }
       }
     },
+    "Screenshot" : {},
     "Select All" : {
       "localizations" : {
         "de" : {
@@ -47090,6 +47100,7 @@
         }
       }
     },
+    "Spotlight" : {},
     "Standard" : {
       "localizations" : {
         "de" : {
@@ -48286,6 +48297,7 @@
         }
       }
     },
+    "Switch App" : {},
     "Sync the Sill Folder" : {
       "localizations" : {
         "de" : {
@@ -55262,6 +55274,10 @@
         }
       }
     },
+    "Trackpad Only" : {
+      "comment" : "The device is only the Mac's trackpad: it shows no picture"
+    },
+    "Trackpad Shortcuts" : {},
     "Try Again" : {
       "localizations" : {
         "de" : {
@@ -58119,6 +58135,8 @@
         }
       }
     },
+    "Vol +" : {},
+    "Vol −" : {},
     "Wait before locking" : {
       "localizations" : {
         "de" : {

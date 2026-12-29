@@ -1199,6 +1199,26 @@ check([false, true].allSatisfy { r in DeviceTakes.now(muted: false, recording: r
       "but in a call that goes on through its microphone the sound, not muted, and no picture")
 check(DeviceTakes.now(muted: false, recording: false, left: false, inCall: true) == .everything && DeviceTakes.now(muted: true, recording: false, left: false, inCall: true) == quietOne
       && DeviceTakes.now(muted: true, recording: true, left: false, inCall: true) == .everything, "in front a call changes nothing")
+// Trackpad Only (issue #551): neither picture nor sound, its ticks while it is in use.
+let pad = DeviceTakes(trackpadOnly: true), restingPad = DeviceTakes(trackpadOnly: true, resting: true)
+check(json(pad) == #"{"picture":false,"sound":false,"trackpadOnly":true}"# && json(restingPad) == #"{"picture":false,"resting":true,"sound":false,"trackpadOnly":true}"#,
+      "a trackpad's two forms: \(json(restingPad))")
+check(DeviceTakes.read(Wire.encode(pad)) == pad && DeviceTakes.read(Wire.encode(restingPad)) == restingPad, "and their round trip")
+check(DeviceTakes.read(Data(#"{"trackpadOnly":true}"#.utf8)) == pad && DeviceTakes.read(Data(#"{"resting":true}"#.utf8)) == .everything,
+      "a trackpad takes no picture whatever else it says; resting alone says nothing")
+check(DeviceTakes.now(muted: false, recording: true, left: false, trackpadOnly: true) == pad
+      && DeviceTakes.now(muted: false, recording: false, left: true, trackpadOnly: true) == restingPad, "it rests once its person left Sill")
+check(pad.takesTicks && pad.ticksAsTrackpad && !restingPad.takesTicks && !restingPad.ticksAsTrackpad, "ticks to a trackpad in use, none to one at rest")
+check(DeviceTakes.everything.takesTicks && !DeviceTakes.everything.ticksAsTrackpad && quietOne.takesTicks && !DeviceTakes(picture: false).takesTicks,
+      "and to whoever takes the picture")
+check(DeviceTakes.next(hostSays: 1, hostTrackpad: 1, said: .everything, now: pad) == pad
+      && DeviceTakes.next(hostSays: 1, hostTrackpad: 1, said: pad, now: restingPad) == restingPad
+      && DeviceTakes.next(hostSays: 1, hostTrackpad: nil, said: .everything, now: pad) == DeviceTakes(picture: false, sound: false),
+      "said to a host that reads it; to one before, no picture and no sound")
+check(DeviceTakes.saidByHello(trackpadOnly: true, hostTrackpad: 1) == pad && DeviceTakes.saidByHello(trackpadOnly: true, hostTrackpad: nil) == .everything
+      && DeviceTakes.saidByHello(trackpadOnly: false, hostTrackpad: 1) == .everything, "what the hello said, to a host that read it")
+check(DeviceTakes.next(hostSays: 1, hostTrackpad: 1, said: .saidByHello(trackpadOnly: true, hostTrackpad: 1), now: .everything) == .everything,
+      "a switch turned off while it connected is told: the hello said trackpad")
 // Generation 2, the window strip out of sight (`thumbnails`): told only to a host that says 2, so one that says 1 hears what it did.
 let noStrip = DeviceTakes(thumbnails: false)
 check(json(noStrip) == #"{"thumbnails":false}"# && DeviceTakes.read(Wire.encode(noStrip)) == noStrip && !noStrip.takesThumbnails
@@ -1213,6 +1233,11 @@ check(DeviceTakes.next(hostSays: 1, said: .everything, now: noStrip) == nil && D
       && DeviceTakes.next(hostSays: 1, said: .everything, now: DeviceTakes(sound: false, thumbnails: false)) == quietOne
       && DeviceTakes.next(hostSays: 1, said: quietOne, now: DeviceTakes(sound: false, thumbnails: false)) == nil,
       "a host of generation 1 hears nothing of it")
+// Both (Trackpad Only beside the strip): a trackpad has no strip, and says nothing of one.
+check(!pad.takesThumbnails && !restingPad.takesThumbnails && DeviceTakes(thumbnails: false, trackpadOnly: true) == pad
+      && DeviceTakes.now(muted: false, recording: false, left: false, thumbnails: true, trackpadOnly: true) == pad, "a trackpad keeps no thumbnails going")
+check(DeviceTakes.next(hostSays: 2, hostTrackpad: 1, said: noStrip, now: pad) == pad
+      && DeviceTakes.next(hostSays: 2, hostTrackpad: 1, said: pad, now: noStrip) == noStrip, "into Trackpad Only and back with the strip out of sight")
 // A sound that wakes a device's output (AudioRest): the hello's `soundRests`.
 var rests = Hello(appVersion: "0.7.1")
 check(!json(rests).contains("soundRests") && AudioRest.generation == 1, "a hello without it says nothing")
