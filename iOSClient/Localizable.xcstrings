@@ -2136,6 +2136,58 @@
         }
       }
     },
+    "%@ is how soon the second tap must follow the first to start a drag." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: wie schnell das zweite Tippen auf das erste folgen muss, damit das Ziehen beginnt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: con qué rapidez debe seguir el segundo toque al primero para empezar a arrastrar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ : la rapidité avec laquelle le second toucher doit suivre le premier pour commencer à faire glisser."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「%@」は、ドラッグを始めるために2回目のタップを1回目のあとどれだけ早く行うかを決めます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: 드래그를 시작하려면 첫 번째 탭 후 두 번째 탭을 얼마나 빨리 해야 하는지를 정합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: a rapidez com que o segundo toque deve seguir o primeiro para começar a arrastar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@：第二次轻点须多快跟上第一次才会开始拖移。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@：第二次點按須多快跟上第一次才會開始拖移。"
+          }
+        }
+      }
+    },
     "%@ Mbps" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5681,6 +5733,58 @@
         }
       }
     },
+    "%@ is on the first page." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ ist auf der ersten Seite."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ está en la primera página."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ est sur la première page."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@は最初のページにあります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@은(는) 첫 페이지에 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ está na primeira página."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ 在第一页上。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ 在第一頁上。"
+          }
+        }
+      }
+    },
     "%@ is back in More Keys." : {
       "localizations" : {
         "de" : {
@@ -8173,6 +8277,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%@ 的選單"
+          }
+        }
+      }
+    },
+    "%@ moves the pointer further the faster your finger goes, as on a Mac’s trackpad." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: Je schneller sich dein Finger bewegt, desto weiter bewegt sich der Zeiger, wie auf dem Trackpad eines Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: cuanto más rápido va el dedo, más lejos se mueve el puntero, como en el trackpad de un Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ : plus votre doigt va vite, plus le pointeur va loin, comme sur le trackpad d’un Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「%@」をオンにすると、Macのトラックパッドと同じように、指を速く動かすほどポインタが遠くまで動きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: Mac의 트랙패드처럼 손가락을 빠르게 움직일수록 포인터가 더 멀리 이동합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: quanto mais rápido o dedo se move, mais longe o cursor vai, como no trackpad de um Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@：手指移动得越快，指针移动得越远，与 Mac 的触控板一样。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@：手指移動得越快，指標移動得越遠，與 Mac 的觸控式軌跡板一樣。"
           }
         }
       }
@@ -22502,7 +22658,58 @@
         }
       }
     },
-    "Arrange the widgets on the top half in Trackpad Only laptop pose." : {},
+    "Arrange the widgets on the top half in Trackpad Only laptop pose." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ordne die Widgets an, die „Nur Trackpad“ auf der oberen Hälfte zeigt, wenn das Gerät wie ein Laptop gefaltet ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Organiza los widgets de la mitad superior de Solo trackpad cuando está plegado como un portátil."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Disposez les widgets de la moitié supérieure de Trackpad seul, une fois plié comme un ordinateur portable."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ノート型に折りたたんだときに「トラックパッドのみ」の上半分に表示されるウィジェットを並べ替えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "노트북처럼 접었을 때 트랙패드 전용의 위쪽 절반에 표시되는 위젯을 배치합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Organize os widgets da metade superior de Somente Trackpad quando dobrado como um notebook."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "排列像笔记本电脑一样折叠时“仅触控板”上半部分的小组件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "排列像筆電一樣摺疊時「僅觸控式軌跡板」上半部的小工具。"
+          }
+        }
+      }
+    },
     "Arrow Keys" : {
       "localizations" : {
         "de" : {
@@ -25858,6 +26065,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "從 Dock 取回"
+          }
+        }
+      }
+    },
+    "Brings back %@’s picture and the settings that go with it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Bringt das Bild von %@ und die zugehörigen Einstellungen zurück."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Recupera la imagen de %@ y los ajustes que la acompañan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Rétablit l’image de %@ et les réglages qui l’accompagnent."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@の映像と、それに関する設定を再び表示します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@의 화면과 관련 설정을 다시 표시합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Traz de volta a imagem de %@ e os ajustes relacionados a ela."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "恢复显示%@的画面以及与之相关的设置。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "重新顯示%@的畫面以及與其相關的設定。"
           }
         }
       }
@@ -33872,7 +34131,58 @@
         }
       }
     },
-    "Double-Tap Drag Speed" : {},
+    "Double-Tap Drag Speed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tempo für Doppeltippen und Ziehen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Velocidad de doble toque y arrastre"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Vitesse du toucher double pour glisser"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ダブルタップでドラッグの速さ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이중 탭 드래그 속도"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Velocidade do Toque Duplo para Arrastar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "轻点两下拖移速度"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "點兩下拖移速度"
+          }
+        }
+      }
+    },
     "Down arrow" : {
       "localizations" : {
         "de" : {
@@ -37589,7 +37899,58 @@
         }
       }
     },
-    "Firm" : {},
+    "Firm" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Fest"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Firme"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ferme"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "強"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "강하게"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Firme"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "重"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "重"
+          }
+        }
+      }
+    },
     "Flip" : {
       "comment" : "Switches between the front and the back camera; it doesn’t mirror the picture",
       "localizations" : {
@@ -43877,8 +44238,6 @@
         }
       }
     },
-    "In %@: how fast the second tap must follow the first to start a drag. Shorter (left) is stricter and avoids accidental drags; longer (right) is easier to trigger." : {},
-    "In %@: the pointer speeds up with your finger, as on a Mac’s trackpad, a little slower than macOS itself. Trackpad Speed scales it." : {},
     "In Native Touch, %@ decides what a touch does." : {
       "localizations" : {
         "de" : {
@@ -47179,7 +47538,58 @@
         }
       }
     },
-    "Laptop Widget Layout" : {},
+    "Laptop Widget Layout" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Anordnung der Laptop-Widgets"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Disposición de widgets de portátil"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Disposition des widgets d’ordinateur"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ノート型ウィジェットの配置"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "노트북 위젯 배치"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Layout dos Widgets de Notebook"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "笔记本小组件布局"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "筆電小工具配置"
+          }
+        }
+      }
+    },
     "Larger Picture" : {
       "localizations" : {
         "de" : {
@@ -48183,7 +48593,58 @@
         }
       }
     },
-    "Light" : {},
+    "Light" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Leicht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Suave"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Léger"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "弱"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "약하게"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Leve"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "轻"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "輕"
+          }
+        }
+      }
+    },
     "Light or dark, for the whole Mac." : {
       "localizations" : {
         "de" : {
@@ -49677,7 +50138,58 @@
         }
       }
     },
-    "Mac Tracking Speed" : {},
+    "Mac Tracking Speed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zeigerbeschleunigung wie am Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aceleración del puntero como en el Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Accélération du pointeur comme sur Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Macの軌跡の速さ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 이동 속도"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aceleração do Cursor como no Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 跟踪速度"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 追蹤速度"
+          }
+        }
+      }
+    },
     "Mac in Hand" : {
       "localizations" : {
         "de" : {
@@ -50095,7 +50607,58 @@
         }
       }
     },
-    "Medium" : {},
+    "Medium" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mittel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Media"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Moyen"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "中"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "중간"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Média"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "中"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "中"
+          }
+        }
+      }
+    },
     "Medium (Picture Smoothing)" : {
       "comment" : "A choice of Picture Smoothing",
       "extractionState" : "extracted_with_value",
@@ -54995,7 +55558,6 @@
         }
       }
     },
-    "Not used in %@: there a double tap that you hold and move drags." : {},
     "Note" : {
       "localizations" : {
         "de" : {
@@ -73587,7 +74149,58 @@
       }
     },
     "Show Modifier Keys" : {},
-    "Show Picture" : {},
+    "Show Picture" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Bild anzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mostrar la imagen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Afficher l’image"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "映像を表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "화면 표시"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mostrar a Imagem"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "显示画面"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "顯示畫面"
+          }
+        }
+      }
+    },
     "Show Sill" : {
       "localizations" : {
         "de" : {
@@ -81213,8 +81826,110 @@
         }
       }
     },
-    "Strength" : {},
-    "Subtle taps for clicks, drags, gestures, and keys. Quiet while moving or scrolling." : {},
+    "Strength" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Stärke"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Intensidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Intensité"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "強さ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "세기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Intensidade"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "强度"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "強度"
+          }
+        }
+      }
+    },
+    "Subtle taps for clicks, drags, gestures, and keys. Quiet while moving or scrolling." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dezente Impulse bei Klicks, beim Ziehen, bei Gesten und Tasten. Ruhig beim Bewegen und Scrollen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Toques sutiles al hacer clic, arrastrar, usar gestos y pulsar teclas. Nada al mover el puntero o desplazarse."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "De légères impulsions pour les clics, les glissements, les gestes et les touches. Rien pendant les déplacements ou le défilement."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "クリック、ドラッグ、ジェスチャ、キー操作を軽い振動で知らせます。ポインタの移動中やスクロール中は振動しません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "클릭, 드래그, 제스처 및 키 입력 시 가볍게 진동합니다. 포인터를 이동하거나 스크롤하는 동안에는 진동하지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Toques sutis para cliques, arrastos, gestos e teclas. Nada ao mover o cursor ou rolar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "点按、拖移、手势和按键时会有轻微触感。移动指针或滚动时没有触感。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "點按、拖移、手勢和按鍵時會有輕微觸感。移動指標或捲動時沒有觸感。"
+          }
+        }
+      }
+    },
     "Suggestions work now. The word list is %lld%% done, so less common words may still be missing." : {
       "localizations" : {
         "de" : {
@@ -94791,8 +95506,110 @@
         }
       }
     },
-    "Trackpad Haptics" : {},
-    "Trackpad Only" : {},
+    "Trackpad Haptics" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Trackpad-Haptik"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Respuesta háptica del trackpad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Retour haptique du trackpad"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "トラックパッドの触覚フィードバック"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "트랙패드 햅틱"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Resposta Tátil do Trackpad"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "触控板触感反馈"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "觸控式軌跡板觸覺回饋"
+          }
+        }
+      }
+    },
+    "Trackpad Only" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nur Trackpad"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Solo trackpad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Trackpad seul"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "トラックパッドのみ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "트랙패드 전용"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Somente Trackpad"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "仅触控板"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "僅觸控式軌跡板"
+          }
+        }
+      }
+    },
     "Trackpad Speed" : {
       "localizations" : {
         "de" : {
@@ -96131,10 +96948,58 @@
     "Turns this %@ into a trackpad and keyboard for %@, with no picture: for when you can see %@’s own screen, such as on a TV." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Macht dieses %1$@ zu Trackpad und Tastatur für %2$@, ohne Bild: wenn du den Bildschirm von %3$@ selbst siehst, etwa auf einem Fernseher."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Turns this %1$@ into a trackpad and keyboard for %2$@, with no picture: for when you can see %3$@’s own screen, such as on a TV."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Convierte este %1$@ en trackpad y teclado de %2$@, sin imagen: para cuando ves la propia pantalla de %3$@, por ejemplo en un televisor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Transforme cet %1$@ en trackpad et clavier pour %2$@, sans image : pour quand vous voyez l’écran de %3$@ lui-même, par exemple sur un téléviseur."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%1$@を、映像を表示せずに%2$@のトラックパッドとキーボードにします。テレビなどで%3$@の画面を直接見られるときに使います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 %1$@을(를) 화면 없이 %2$@의 트랙패드와 키보드로 만듭니다. TV 등에서 %3$@의 화면을 직접 볼 수 있을 때 사용하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Transforma este %1$@ em trackpad e teclado de %2$@, sem imagem: para quando você vê a própria tela de %3$@, como em uma TV."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "将此%1$@变成%2$@的触控板和键盘，不显示画面：适合能直接看到%3$@屏幕的时候，例如在电视上。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "將此%1$@變成%2$@的觸控式軌跡板和鍵盤，不顯示畫面：適合能直接看到%3$@螢幕的時候，例如在電視上。"
           }
         }
       }
@@ -98323,10 +99188,58 @@
     "Update Sill on %@ to use this %@ as its trackpad with no picture." : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aktualisiere Sill auf %1$@, um dieses %2$@ ohne Bild als Trackpad zu verwenden."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Update Sill on %1$@ to use this %2$@ as its trackpad with no picture."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Actualiza Sill en %1$@ para usar este %2$@ como su trackpad sin imagen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mettez à jour Sill sur %1$@ pour utiliser cet %2$@ comme trackpad sans image."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%2$@を映像なしでトラックパッドとして使うには、%1$@のSillをアップデートしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 %2$@을(를) 화면 없이 트랙패드로 사용하려면 %1$@에서 Sill을 업데이트하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Atualize o Sill em %1$@ para usar este %2$@ como trackpad sem imagem."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "更新%1$@上的 Sill，即可将此%2$@用作不显示画面的触控板。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "更新%1$@上的 Sill，即可將此%2$@作為不顯示畫面的觸控式軌跡板使用。"
           }
         }
       }
@@ -99094,7 +100007,58 @@
         }
       }
     },
-    "Use as Trackpad" : {},
+    "Use as Trackpad" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Als Trackpad verwenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Usar como trackpad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Utiliser comme trackpad"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "トラックパッドとして使用"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "트랙패드로 사용"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Usar como Trackpad"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "用作触控板"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "作為觸控式軌跡板使用"
+          }
+        }
+      }
+    },
     "Use the USB cable, or a faster network: %@" : {
       "comment" : "What to do, and why, a whole sentence: “Low at 60 fps needs 4 Mbps, and 3 get through.”",
       "extractionState" : "manual",
@@ -108400,7 +109364,57 @@
       }
     },
     "laptop widgets" : {
-      "comment" : "In the line under Touch and Trackpad: Laptop Widget Layout"
+      "comment" : "In the line under Touch and Trackpad: Laptop Widget Layout",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Laptop-Widgets"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "widgets de portátil"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "widgets d’ordinateur"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ノート型ウィジェット"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "노트북 위젯"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "widgets de notebook"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "笔记本小组件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "筆電小工具"
+          }
+        }
+      }
     },
     "link" : {
       "comment" : "How a device or a Mac is connected, of no known kind: “This iPad’s link is the weak spot.”",
