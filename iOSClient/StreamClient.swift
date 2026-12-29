@@ -767,7 +767,7 @@ final class StreamClient: ObservableObject {
 
     /// The one display view for the whole session. Landscape and portrait both host it, so a
     /// rotation reparents the same layer (and its last decoded image) instead of creating a fresh
-    /// view that would sit black until the next keyframe, up to 4 s later. Main thread.
+    /// view that would sit black until the next keyframe, up to 30 s later. Main thread.
     private(set) lazy var displayView: HEVCDisplayView = {
         let view = HEVCDisplayView(frame: .zero)
         view.renderQueue = queue

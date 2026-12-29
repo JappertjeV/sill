@@ -5409,6 +5409,7 @@ package final class StreamCoordinator {
         }
         let server = self.server
         enc.rests = { server.pictureRests }
+        enc.needsClose = { server.keyframesClose }
         enc.onEncoded = { [weak self] data, isKey, parameterSets, note in
             let now = Date().timeIntervalSince1970
             if let ps = parameterSets {

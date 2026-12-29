@@ -347,7 +347,7 @@ or a full disk loses at most the last seconds, not the recording.
 
 | Where | Field | Who sends it, and to whom |
 |---|---|---|
-| `ClientStats` (kind 12, device → host, once a second) | `recording: Bool?` | true while this device records the stream, left out otherwise. Every host may get it: an older one ignores the key (`Wire.decode` is a plain JSONDecoder). Display only: a host shows it and acts on nothing. |
+| `ClientStats` (kind 12, device → host, once a second) | `recording: Bool?` | true while this device records the stream, left out otherwise. Every host may get it: an older one ignores the key (`Wire.decode` is a plain JSONDecoder). A host shows it, and since 2026-12-28 keeps the encoder's own keyframes 4 s apart meanwhile (KeyframeInterval). |
 | `WindowList` (kind 2, host → device) | `recordings: Int?` | 1 (`RecordingNotice.generation`): this host shows in its menu and its log when a device records. Set after the initializer, as `keyRepeat`, in every list, locked ones too. Nil from every host before; an older device ignores it. |
 
 - **No new kind.**
@@ -584,7 +584,8 @@ top row when Stop was tapped there):
     decision 4).
 - **The Mac's notice is a courtesy, not a control.** A device that wants to record without saying so can use iOS's
   own recording, a camera, or a modified build. Sill's builds always say so, and the words never claim more.
-  - The field is display only.
+  - The field is for display, and since 2026-12-28 for how often the encoder makes a keyframe (KeyframeInterval): it
+    refuses and withholds nothing.
   - The device's name was already cleaned (`SafeText.label`: one line, at most 64 characters).
   - The log's lines are limited to one per connection every 10 s, so a device flipping the field cannot flood
     Sill.log.

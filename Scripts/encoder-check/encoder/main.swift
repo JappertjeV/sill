@@ -614,5 +614,28 @@ do {
     }
 }
 
+// E8: the keyframes nobody asked for (KeyframeInterval): the session's own interval is the long one, a device's need
+// (`needsClose`) brings one 4 s of frames into it, once, and none comes while nobody needs one.
+if !onlyE7 {
+    let capture = DispatchQueue(label: "sill.capture.e8", qos: .userInteractive)
+    func forced(need: Bool?, frames: Int) -> [Int] {
+        FakeVT.reset(plan: { _, _, _, _ in .returnAfter(0.0005) })
+        // 5 fps: 4 s are 20 frames, so the case is quick at any rate they come.
+        let enc = try! HEVCEncoder(width: 16, height: 16, fps: 5, bitrate: 1_000_000, prioritizeSpeed: false)
+        if let need { enc.needsClose = { need } }
+        let session = FakeVT.lastSession
+        feed(enc, count: frames, fps: 100, from: 800_000, capture: capture)
+        Thread.sleep(forTimeInterval: 0.1)
+        withExtendedLifetime(enc) {}
+        return FakeVT.callsOf(session).filter(\.forced).map(\.n)
+    }
+    let none = forced(need: nil, frames: 70), rests = forced(need: false, frames: 70), needs = forced(need: true, frames: 70)
+    print("keyframes nobody asked for at 5 fps, by frame: \(none) with no rule set, \(rests) with no need, \(needs) with one")
+    expect(none.isEmpty && rests.isEmpty, "keyframes with no need: \(none), \(rests)")
+    expect(needs == [21, 41, 61], "keyframes with a need at frames \(needs), not 21, 41 and 61")
+    expect(FakeVT.lock.run { FakeVT.lastKeyInterval } == KeyframeInterval.sessionFrames(fps: 5, stored: nil),
+           "the session's own interval is \(FakeVT.lock.run { FakeVT.lastKeyInterval }) frames")
+}
+
 print(failures == 0 ? "PASS: \(checks) checks" : "FAIL: \(failures) of \(checks) checks")
 exit(failures == 0 ? 0 : 1)
