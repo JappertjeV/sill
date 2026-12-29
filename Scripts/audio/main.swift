@@ -95,8 +95,8 @@ server.onAudioListenersChanged = { n in Task { @MainActor in listeners = n; foll
 audio.onRetry = { follow() }
 
 server.onKeyframeNeeded = { encoder.requestKeyframe() }
-server.onClientCountChanged = { n in Stats.shared.activeClients = n }
-server.onClientConnected = { connection, _, _ in
+server.onClientCountChanged = { n, _ in Stats.shared.activeClients = n }
+server.onClientConnected = { connection, _, _, _ in
     DispatchQueue.main.async {
         let now = Date().timeIntervalSince1970
         print("Catalog → \(connection.endpoint): 11 windows, 20 icons, 119 apps")

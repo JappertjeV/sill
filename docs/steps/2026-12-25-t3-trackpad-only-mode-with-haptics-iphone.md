@@ -214,3 +214,11 @@ actor). Gaps in both came over the radio (AWDL takes it off its channel, 2026-09
 - The key row in Trackpad Only is the person's own where they made one, the Mac's keys in it too. Its key for an app brings
   forward a window the app has; an app without one is not launched, and Save to Photos and Copy Text have no picture to take.
 - Our words are in the String Catalogs in English; the eight translations are not made yet.
+
+**Joined with the four performance pull requests (2026-12-29, #13, #10, #9 and #11 of JappertjeV/sill).**
+- `DeviceTakes` carries `thumbnails`, `trackpadOnly` and `resting`. A trackpad says nothing of a window strip and never keeps
+  the Mac's thumbnails going (`takesThumbnails`).
+- Input of a trackpad that waited behind another device's click goes on when that device's window did not come back
+  (`releaseHeldInput`): it was never for that window.
+- The pacing harness builds hosts from before and after the mode (`TRACKPAD_ONLY` in Scripts/pacing/build.sh).
+- `lost-input`, `settings-menus`, `settings-favorites` and `setup` miss the same mutants on main as here.
