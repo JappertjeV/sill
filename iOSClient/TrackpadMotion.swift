@@ -116,7 +116,7 @@ struct TrackpadMacTracking {
         96 * curve(speed)
     }
 
-    /// One move as a fraction of the main display's width (the host's nudge unit). `time` is the touch's own, not the
+    /// One move as a fraction of the main display's width (the host's unit, `InputEvent.trackpadMove`). `time` is the touch's own, not the
     /// callback's, which a busy main thread delivers late. A long time since the last sample is a slow finger or a hitch,
     /// and the distance over it the finger's real speed in either. `scale` is the Trackpad Speed setting as a multiplier.
     mutating func step(dx: CGFloat, dy: CGFloat, at time: TimeInterval, displayWidth: CGFloat,

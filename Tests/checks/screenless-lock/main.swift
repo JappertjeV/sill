@@ -560,7 +560,7 @@ let told = left.range(of: "paired: self.sessionPaired(ObjectIdentifier(connectio
 check(told != nil && forgot != nil && told!.lowerBound < forgot!.lowerBound, "each departure says whether its device was paired, before its route is forgotten")
 // The steps the model copies.
 check(body(coord, "        server.onClientCountChanged = { [weak self] count, trackpads in", 1_200).contains("await self.picturesChanged()")
-        && body(coord, "    private func picturesChanged() async {", 1_600).contains("if catalog.clientCount == 0 { releaseHeadlessDisplayIfDone() }"),
+        && body(coord, "    private func picturesChanged() async {", 1_900).contains("if catalog.clientCount == 0 { releaseHeadlessDisplayIfDone() }"),
       "the last device leaves: only the release's rule is asked of Sill's display")
 let released = body(coord, "    private func releaseHeadlessDisplayIfDone() {", 700)
 check(released.contains("switch displayWatch.release(now: CFAbsoluteTimeGetCurrent()) {\n        case .keep:"), "…which keeps it while no screen works")

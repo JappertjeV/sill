@@ -29,9 +29,9 @@ enum TrackpadHapticPolicy {
 
         var label: String {
             switch self {
-            case .light: return "Light"
-            case .medium: return "Medium"
-            case .firm: return "Firm"
+            case .light: return String(localized: "Light")
+            case .medium: return String(localized: "Medium")
+            case .firm: return String(localized: "Firm")
             }
         }
 
@@ -91,10 +91,10 @@ enum TrackpadHapticPolicy {
 
     /// Settings UI copy in Sill's concise voice.
     enum Copy {
-        static let sectionTitle = "Haptics"
-        static let toggleTitle = "Trackpad Haptics"
-        static let strengthTitle = "Strength"
-        static let footnote = "Subtle taps for clicks, drags, gestures, and keys. Quiet while moving or scrolling."
+        static let sectionTitle = String(localized: "Haptics")
+        static let toggleTitle = String(localized: "Trackpad Haptics")
+        static let strengthTitle = String(localized: "Strength")
+        static let footnote = String(localized: "Subtle taps for clicks, drags, gestures, and keys. Quiet while moving or scrolling.")
     }
 
     /// The switch as UserDefaults holds it (`object(forKey: enabledKey)`): the panel's Bool, or a launch argument's string

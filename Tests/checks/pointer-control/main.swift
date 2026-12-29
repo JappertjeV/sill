@@ -227,7 +227,7 @@ for e in pointerEvents {
     check(C.movesPointer(e) && C.movesPointer(payload: Wire.encode(e)), "\(e) moves the pointer")
 }
 for e in [InputEvent.text("a"), .text("\n"), .key(hidUsage: 4, down: true, modifiers: 0), .key(hidUsage: 44, down: false, modifiers: 1 << 20),
-          .inputSource(language: "zh-Hans"), .inputSource(language: nil), .specialKey(name: "volumeUp", modifiers: 0)] {
+          .inputSource(language: "zh-Hans"), .inputSource(language: nil), .specialKey(name: "volumeUp", modifiers: 0), .combination(character: "z", modifiers: 1 << 20)] {
     check(!C.movesPointer(e) && !C.movesPointer(payload: Wire.encode(e)), "\(e) does not")
 }
 check(!C.movesPointer(payload: Data()) && !C.movesPointer(payload: Data("{}".utf8)) && !C.movesPointer(payload: Data("{\"pointer\":{}}".utf8)),
@@ -368,8 +368,8 @@ let known: [(StreamMessageKind, UInt8)] = [
     (.pairingWanted, 21), (.goodbye, 22), (.hello, 23), (.macMenu, 24), (.pressMenuItem, 25), (.macPointer, 26),
     (.fetchMenu, 27), (.gesture, 28), (.clipboard, 32), (.fileChunk, 34), (.audio, 43), (.keyframeRequest, 44), (.pen, 45),
     (.camera, 46), (.nextDisplay, 47), (.microphone, 48), (.fileTransfer, 49), (.cursorKind, 50), (.unlockTyping, 51),
-    (.bringToDesktop, 54), (.gamepad, 55), (.dictatedBreak, 56), (.macStats, 58), (.connectionTest, 62), (.appDates, 63), (.textFocus, 64), (.deviceTakes, 65),
-    (.trackpadBluetooth, 66), (.widgets, 67),
+    (.bringToDesktop, 54), (.gamepad, 55), (.dictatedBreak, 56), (.touches, 57), (.macStats, 58), (.connectionTest, 62), (.appDates, 63), (.textFocus, 64), (.deviceTakes, 65), (.identityProof, 66), (.macKey, 67),
+    (.trackpadBluetooth, 68), (.widgets, 69),
     (.unknown, 255),
 ]
 for (kind, raw) in known {

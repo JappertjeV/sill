@@ -173,7 +173,9 @@ struct TrackpadOnlyScreen: View {
                    latched: $latched, locked: $locked, keyboardShown: keyboardShown,
                    send: { sendKeys($0) },
                    toggleKeyboard: { toggleKeyboard() },
-                   showSpotlight: true)
+                   showSpotlight: true,
+                   // The Mac's own keys of a row the person made (KeyRowEditor); none that takes the picture, for there is none.
+                   mac: client.macKeys, tell: { client.tell($0) }, launch: { bringForward($0) })
                 .frame(width: keyRect.width, height: keyRect.height)
                 .position(x: keyRect.midX, y: keyRect.midY)
         }
@@ -188,6 +190,13 @@ struct TrackpadOnlyScreen: View {
                 .frame(width: layout.hintFrame.width)
                 .position(x: layout.hintFrame.midX, y: layout.hintFrame.midY)
                 .allowsHitTesting(false)
+        }
+
+        // What a key of the row that the Mac does itself has to say (KeyRowMac.Notice), as over the picture.
+        if let notice = client.keyNotice {
+            NoticeLine(symbol: notice.symbol, text: notice.text, top: layout.header.maxY + 8)
+                .allowsHitTesting(false)
+                .transition(.opacity.lettingGo)
         }
 
         // Floating file transfer / recording notices if active.
@@ -258,7 +267,7 @@ struct TrackpadOnlyScreen: View {
         switch event {
         case .key(_, let down, _): return !down
         case .pointer(let action, _, _): return action == .leftUp || action == .rightUp
-        case .scrollGesture(let phase, _, _): return phase == .ended || phase == .momentumEnded
+        case .scrollGesture(let phase, _, _, _): return phase == .ended || phase == .momentumEnded
         case .magnify(let phase, _, _, _): return phase == .ended
         case .rotate(let phase, _, _, _): return phase == .ended
         default: return false
@@ -341,9 +350,9 @@ struct TrackpadOnlyScreen: View {
     private var bluetoothControl: some View {
         let state = client.trackpadBluetoothState
         let title: String = switch state {
-        case .off, .failed: "Try Bluetooth"
-        case .connecting: "Connecting Bluetooth…"
-        case .active: "Bluetooth On"
+        case .off, .failed: String(localized: "Try Bluetooth")
+        case .connecting: String(localized: "Connecting Bluetooth…")
+        case .active: String(localized: "Bluetooth On")
         }
         return VStack(alignment: .trailing, spacing: 5) {
             Button {
@@ -544,10 +553,10 @@ struct TrackpadOnlyScreen: View {
     private var hingeTaskbarView: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
-                taskbarPill(title: "Switch App", systemImage: "square.stack.3d.up") {
+                taskbarPill(title: String(localized: "Switch App"), systemImage: "square.stack.3d.up") {
                     triggerShortcut("appSwitcher")
                 }
-                taskbarPill(title: "Desktop", systemImage: "macwindow") {
+                taskbarPill(title: String(localized: "Desktop"), systemImage: "macwindow") {
                     triggerShortcut("showDesktop")
                 }
                 ForEach(client.orderedWindows.prefix(10)) { window in
@@ -584,6 +593,13 @@ struct TrackpadOnlyScreen: View {
             .background(Palette.control, in: Capsule())
         }
         .buttonStyle(.plain)
+    }
+
+    /// A key of the person's row that opens an app: a launch picks what streams, which the Mac does not take from a device
+    /// without its picture, so the app's front window comes forward as from the taskbar. An app with no window stays as it is.
+    private func bringForward(_ bundleID: String) {
+        guard let window = client.orderedWindows.first(where: { $0.bundleID == bundleID }) else { return }
+        client.command(.focus, window: window.id)
     }
 
     private func toggleKeyboard() {

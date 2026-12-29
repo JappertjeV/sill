@@ -23,7 +23,7 @@ MUTANTS = [
     ("the farthest display for a lost pointer", "distance(point, $0.frame) < distance(point, $1.frame)", "distance(point, $0.frame) > distance(point, $1.frame)"),
     ("a press at the device's place", "case .pointer(let action, _, _): return .pointer(action, x: x, y: y)", "case .pointer: return event"),
     ("a scroll at the device's place", "return .scroll(x: x, y: y, dx: dx, dy: dy)", "_ = (dx, dy); return event"),
-    ("a movement as a press", "case .nudge: return .pointer(.move, x: x, y: y)", "case .nudge: return .pointer(.leftDown, x: x, y: y)"),
+    ("a movement as a press", "case .trackpadMove: return .pointer(.move, x: x, y: y)", "case .trackpadMove: return .pointer(.leftDown, x: x, y: y)"),
     ("the first display's scale", "rect: display.frame, scale: display.scale)", "rect: display.frame, scale: displays[0].scale)"),
     ("a display with no size taken", "let displays = displays.filter { !$0.frame.isEmpty }", "let displays = displays"),
 ]

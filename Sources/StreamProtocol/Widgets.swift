@@ -1,10 +1,10 @@
 import Foundation
 
 // Laptop widgets on the iPhone Duo (Trackpad Only, laptop pose): the Mac's output volume and a
-// Spotify bar. Kind 67, both ways, additive and capability-gated:
+// Spotify bar. Kind 69, both ways, additive and capability-gated:
 //   • A host says `WindowList.widgets` 1 (`Widgets.generation`) when it takes commands and sends
-//     state; a device sends kind 67 only to such a host. A device says `Hello.widgets` 1 when it
-//     reads state; a host sends kind 67 only to such a device.
+//     state; a device sends kind 69 only to such a host. A device says `Hello.widgets` 1 when it
+//     reads state; a host sends kind 69 only to such a device.
 //   • Device → host: WidgetCommand (JSON) — subscribe/unsubscribe, to the widgets it shows (`kinds`)
 //     or all, set volume or mute, or a Spotify transport action. Host → device: WidgetState (JSON) — current volume/mute and the
 //     Spotify state, pushed whenever it changes and at each subscribe.
@@ -37,7 +37,7 @@ public enum Widgets {
     public static let spotifyUnavailable = "unavailable"
 }
 
-/// Device → host, kind 67. Every field optional: `{"subscribe":true}` asks for state (pushed on
+/// Device → host, kind 69. Every field optional: `{"subscribe":true}` asks for state (pushed on
 /// each change), `{"subscribe":false}` stops it; `volume` is 0...1 of the Mac's output volume;
 /// `muted` sets output mute; `spotify` is one of `Widgets.spotifyActions`; `kinds`, beside `subscribe`, the
 /// widgets it shows, so the Mac follows (and asks Spotify for) nothing no one looks at.
@@ -85,7 +85,7 @@ public struct SpotifyWireState: Codable, Equatable, Sendable {
     public var isPlaying: Bool { status == Widgets.spotifyPlaying }
 }
 
-/// Host → device, kind 67: the Mac's output volume and Spotify state.
+/// Host → device, kind 69: the Mac's output volume and Spotify state.
 public struct WidgetState: Codable, Equatable, Sendable {
     /// 0...1, the Mac's default output volume; nil when the Mac has no settable output.
     public var volume: Double?

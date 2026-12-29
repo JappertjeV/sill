@@ -1,6 +1,6 @@
 import Foundation
 
-// The laptop widgets (kind 67, Widgets.swift) and what the host makes of Spotify (SpotifyNews.swift).
+// The laptop widgets (kind 69, Widgets.swift) and what the host makes of Spotify (SpotifyNews.swift).
 var failures = 0, checks = 0
 func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) {
     checks += 1

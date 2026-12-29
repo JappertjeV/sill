@@ -4,7 +4,7 @@ import StreamProtocol
 
 /// Where the input of a device that is only the Mac's trackpad lands (`TrackpadOnly`, issue #551): at the
 /// Mac's own pointer, on whichever display it is on. The device shows no picture, so it says how far the
-/// pointer moves (`InputEvent.nudge`) and never where it is; every position it sends is replaced by the place.
+/// pointer moves (`InputEvent.trackpadMove`) and never where it is; every position it sends is replaced by the place.
 ///
 /// Reading the Mac's pointer alone loses movement: an event posted a moment ago may not show in it yet, and a
 /// pointer held to a pixel drops the part of a slow stroke smaller than one. So the place is remembered, and
@@ -51,7 +51,7 @@ struct TrackpadPointer {
         var point = resting(pointer: pointer, at: now)
         var display = Self.display(of: point, in: displays)
         point = Self.held(point, to: display.frame)
-        if case .nudge(let dx, let dy) = event {
+        if case .trackpadMove(let dx, let dy) = event {
             (point, display) = Self.moved(point, on: display, by: Self.step(dx, dy, width: mainWidth > 0 ? mainWidth : display.frame.width), in: displays)
             last = (point, now)
         }
@@ -106,13 +106,13 @@ struct TrackpadPointer {
     /// `event` at a place: a movement as the pointer's move there, every other with the place for its own.
     private static func placed(_ event: InputEvent, x: Double, y: Double) -> InputEvent {
         switch event {
-        case .nudge: return .pointer(.move, x: x, y: y)
+        case .trackpadMove: return .pointer(.move, x: x, y: y)
         case .pointer(let action, _, _): return .pointer(action, x: x, y: y)
         case .scroll(_, _, let dx, let dy): return .scroll(x: x, y: y, dx: dx, dy: dy)
-        case .scrollGesture(let phase, _, _): return .scrollGesture(phase, x: x, y: y)
+        case .scrollGesture(let phase, _, _, let reversed): return .scrollGesture(phase, x: x, y: y, reversed: reversed)
         case .magnify(let phase, _, _, let amount): return .magnify(phase, x: x, y: y, amount: amount)
         case .rotate(let phase, _, _, let degrees): return .rotate(phase, x: x, y: y, degrees: degrees)
-        case .key, .text, .inputSource, .specialKey: return event
+        case .key, .text, .inputSource, .specialKey, .combination: return event
         }
     }
 }

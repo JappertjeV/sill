@@ -139,8 +139,8 @@ struct VolumeWidget: View {
         .overlay(shape.strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
         .accessibilityElement()
         .accessibilityLabel("Mac volume slider")
-        .accessibilityValue(available ? "\(Int((value * 100).rounded())) percent\(muted ? ", muted" : "")" : "Unavailable")
-        .accessibilityHint(available ? "Drag up and down, or left and right, to change the Mac's volume" : unavailableHint)
+        .accessibilityValue(available ? volumeWords : String(localized: "Unavailable"))
+        .accessibilityHint(available ? String(localized: "Drag up and down, or left and right, to change the Mac’s volume") : unavailableHint)
         .accessibilityAdjustableAction { direction in
             guard available else { return }
             let step = 0.05
@@ -152,9 +152,14 @@ struct VolumeWidget: View {
         }
     }
 
+    private var volumeWords: String {
+        let percent = Int((value * 100).rounded())
+        return muted ? String(localized: "\(percent) percent, muted") : String(localized: "\(percent) percent")
+    }
+
     /// Why there is nothing to drag: a Mac that knows widgets but sends no volume has an output without one (HDMI, a DAC).
     private var unavailableHint: String {
-        client.hostWidgets == nil ? "Update Sill on this Mac" : "The Mac's sound output has no volume to set from here"
+        client.hostWidgets == nil ? String(localized: "Update Sill on this Mac") : String(localized: "The Mac’s sound output has no volume to set from here")
     }
 
     /// The finger left: the last value goes out, and stays shown until the Mac's own word is back.
@@ -222,7 +227,7 @@ struct SpotifyWidget: View {
         }
         .contentShape(Rectangle())
         .onTapGesture { if hasTrack { client.spotifyWidget(Widgets.playPause) } }
-        .accessibilityLabel(hasTrack ? "\(pos?.track ?? "Spotify"), play or pause" : spotifyStatusWords)
+        .accessibilityLabel(hasTrack ? String(localized: "\(pos?.track ?? "Spotify"), play or pause") : spotifyStatusWords)
         .accessibilityAddTraits(hasTrack ? .isButton : [])
     }
 
@@ -277,7 +282,7 @@ struct SpotifyWidget: View {
 
     private func texts(wide: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(pos?.track ?? "Not Playing")
+            Text(pos?.track ?? String(localized: "Not Playing"))
                 .font(.system(size: wide ? 16 : 13, weight: .semibold))
                 .foregroundStyle(Palette.text)
                 .lineLimit(size.height > 130 ? 2 : 1)
@@ -305,11 +310,11 @@ struct SpotifyWidget: View {
         let maxByWidth = (size.width - 24 - 2 * spacing) / 3.22
         let side = max(22, min(large ? 58 : 38, maxByHeight, maxByWidth))
         return HStack(spacing: spacing) {
-            controlButton("backward.fill", label: "Previous Track", action: Widgets.previous, side: side)
+            controlButton("backward.fill", label: String(localized: "Previous Track"), action: Widgets.previous, side: side)
             controlButton(pos?.isPlaying == true ? "pause.fill" : "play.fill",
-                          label: pos?.isPlaying == true ? "Pause" : "Play",
+                          label: pos?.isPlaying == true ? String(localized: "Pause") : String(localized: "Play"),
                           action: Widgets.playPause, side: side, primary: true)
-            controlButton("forward.fill", label: "Next Track", action: Widgets.next, side: side)
+            controlButton("forward.fill", label: String(localized: "Next Track"), action: Widgets.next, side: side)
         }
     }
 
@@ -391,10 +396,10 @@ struct SpotifyWidget: View {
     private var spotifyStatusWords: String {
         switch status {
         case Widgets.spotifyPlaying, Widgets.spotifyPaused, Widgets.spotifyStopped: return "Spotify"
-        case Widgets.spotifyNotInstalled: return "Install Spotify on Mac"
-        case Widgets.spotifyNotRunning: return "Open Spotify on Mac"
-        case Widgets.spotifyPermission: return "Allow Sill to control Spotify"
-        default: return "Spotify unavailable"
+        case Widgets.spotifyNotInstalled: return String(localized: "Install Spotify on Mac")
+        case Widgets.spotifyNotRunning: return String(localized: "Open Spotify on Mac")
+        case Widgets.spotifyPermission: return String(localized: "Allow Sill to control Spotify")
+        default: return String(localized: "Spotify unavailable")
         }
     }
 }

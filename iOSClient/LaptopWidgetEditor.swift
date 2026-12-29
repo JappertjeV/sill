@@ -72,7 +72,7 @@ struct LaptopWidgetEditor: View {
     var body: some View {
         GeometryReader { geo in
             let size = geo.size
-            let pages = LaptopEditorPages(size: size, fold: duoFold, minPage: SettingsPane.minPage, minColumn: SettingsPane.minColumn)
+            let pages = LaptopEditorPages(size: size, fold: duoFold, minPage: SettingsPane.minCardPage, minColumn: SettingsPane.minColumn)
             ZStack(alignment: .topLeading) {
                 Palette.bar.ignoresSafeArea()
                 if let editor = pages.editor {
@@ -185,7 +185,7 @@ struct LaptopWidgetEditor: View {
                 .foregroundStyle(Palette.accent)
                 .keyboardShortcut(.cancelAction)
             }
-            Text("Laptop Widget Layout")
+            Text(TrackpadOnlyMode.widgetsTitle)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(Palette.text)
                 .lineLimit(2)
@@ -356,8 +356,8 @@ struct LaptopWidgetEditor: View {
 
     /// VoiceOver's resizing, a cell at a time.
     private struct Step { let name: String, width: Int, height: Int }
-    private static let steps = [Step(name: "Wider", width: 1, height: 0), Step(name: "Narrower", width: -1, height: 0),
-                                Step(name: "Taller", width: 0, height: 1), Step(name: "Shorter", width: 0, height: -1)]
+    private static let steps = [Step(name: String(localized: "Wider"), width: 1, height: 0), Step(name: String(localized: "Narrower"), width: -1, height: 0),
+                                Step(name: String(localized: "Taller"), width: 0, height: 1), Step(name: String(localized: "Shorter"), width: 0, height: -1)]
 
     private func takes(_ widget: LaptopWidget, _ step: Step) -> Bool {
         let wanted = (widget.width + step.width, widget.height + step.height)
@@ -412,7 +412,7 @@ struct LaptopWidgetEditor: View {
                 if next.move(widget.kind, toColumn: col, row: row) {
                     commit(next, select: widget.kind)
                 } else {
-                    hint = "No room there — move or shrink what is in the way."
+                    hint = String(localized: "No room there — move or shrink what is in the way.")
                 }
             }
             .exclusively(before: TapGesture().onEnded { tapWidget(widget.kind) })
@@ -423,8 +423,8 @@ struct LaptopWidgetEditor: View {
     private var catalogSection: some View {
         let placed = Set(layout.widgets.map(\.kind))
         return VStack(alignment: .leading, spacing: 12) {
-            catalogGroup(title: "Widgets", kinds: extraKinds, placed: placed)
-            catalogGroup(title: "Shortcuts", kinds: catalog.map(\.id), placed: placed)
+            catalogGroup(title: String(localized: "Widgets"), kinds: extraKinds, placed: placed)
+            catalogGroup(title: String(localized: "Shortcuts"), kinds: catalog.map(\.id), placed: placed)
         }
     }
 
@@ -467,7 +467,7 @@ struct LaptopWidgetEditor: View {
 
     private var footnote: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Saved on this device only, so each phone keeps its own layout. Applies only to Trackpad Only in laptop pose on this iPhone Duo.")
+            Text("Saved on this device only, so each phone keeps its own layout. Applies only to Trackpad Only in laptop pose.")
             Text("Reset returns to the shortcuts chosen in Sill for Mac → Settings → General → Trackpad Shortcuts.")
             if layoutRaw.isEmpty, !leftOut.isEmpty {
                 Text("The grid holds \(LaptopWidgetLayout.slotCount), so \(leftOut.map(widgetName).formatted(.list(type: .and))) from the Mac did not fit.")
@@ -481,7 +481,7 @@ struct LaptopWidgetEditor: View {
 
     private func widgetName(_ kind: String) -> String {
         switch kind {
-        case LaptopWidgetLayout.volumeKind: return "Volume"
+        case LaptopWidgetLayout.volumeKind: return String(localized: "Volume")
         case LaptopWidgetLayout.spotifyKind: return "Spotify"
         default: return catalog.first { $0.id == kind }?.label ?? kind
         }
@@ -522,7 +522,7 @@ struct LaptopWidgetEditor: View {
         if next.move(held, toColumn: target.column, row: target.row) {
             commit(next, select: held)
         } else {
-            hint = "No room to move \(widgetName(held)) onto \(widgetName(kind)). Drag to move it, or make room first."
+            hint = String(localized: "No room to move \(widgetName(held)) onto \(widgetName(kind)). Drag to move it, or make room first.")
             selected = kind
         }
     }
@@ -536,24 +536,24 @@ struct LaptopWidgetEditor: View {
         if next.move(held, toColumn: col, row: dr) {
             commit(next, select: held)
         } else {
-            hint = "No room there — move or shrink what is in the way."
+            hint = String(localized: "No room there — move or shrink what is in the way.")
         }
     }
 
     private func addWidget(_ kind: String) {
         if let existing = layout.widget(kind) {
             selected = kind
-            hint = "\(widgetName(kind)) is already on the grid, at row \(existing.row + 1), column \(existing.column + 1)."
+            hint = String(localized: "\(widgetName(kind)) is already on the grid, at row \(existing.row + 1), column \(existing.column + 1).")
             return
         }
         var next = layout
         if let index = next.add(kind) {
             commit(next, select: next.widgets[index].kind)
             if kind == LaptopWidgetLayout.spotifyKind, let added = next.widgets.first(where: { $0.kind == kind }), added.width < 3 {
-                hint = "No 3-cell run was free, so Spotify went in \(added.width) × \(added.height). Drag it or resize it for the full bar."
+                hint = String(localized: "No 3-cell run was free, so Spotify went in \(added.width) × \(added.height). Drag it or resize it for the full bar.")
             }
         } else {
-            hint = "The \(LaptopWidgetLayout.columns) × \(LaptopWidgetLayout.rows) grid is full. Remove or shrink a widget first."
+            hint = String(localized: "The \(LaptopWidgetLayout.columns) × \(LaptopWidgetLayout.rows) grid is full. Remove or shrink a widget first.")
         }
     }
 

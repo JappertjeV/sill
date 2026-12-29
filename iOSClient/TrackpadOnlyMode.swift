@@ -44,18 +44,23 @@ enum TrackpadOnlyMode {
 
     static func wideKeys(width: CGFloat) -> Bool { width >= 600 }
 
-    static let title = "Trackpad Only"
-    static let connectAction = "Use as Trackpad"
-    static let showPicture = "Show Picture"
-    static let hint = "Drag to move the pointer. Tap to click, two fingers to scroll."
+    static let title = String(localized: "Trackpad Only")
+    static let connectAction = String(localized: "Use as Trackpad")
+    static let showPicture = String(localized: "Show Picture")
+    static let hint = String(localized: "Drag to move the pointer. Tap to click, two fingers to scroll.")
+    static let macTrackingTitle = String(localized: "Mac Tracking Speed")
+    static let tapDragTitle = String(localized: "Double-Tap Drag Speed")
+    /// Laptop Widget Layout's row and its editor's title (LaptopWidgetEditor).
+    static let widgetsTitle = String(localized: "Laptop Widget Layout")
+    static let widgetsNote = String(localized: "Arrange the widgets on the top half in Trackpad Only laptop pose.")
     /// Mac Tracking Speed's footnote. The curve is Sill's, set by feel under Apple's own, so it never says "the Mac's own speed".
-    static let macTrackingFootnote = "In \(title): the pointer speeds up with your finger, as on a Mac’s trackpad, a little slower than macOS itself. Trackpad Speed scales it."
-    static let tapDragFootnote = "In \(title): how fast the second tap must follow the first to start a drag. Shorter (left) is stricter and avoids accidental drags; longer (right) is easier to trigger."
+    static let macTrackingFootnote = String(localized: "In \(title): the pointer speeds up with your finger, as on a Mac’s trackpad, a little slower than macOS itself. Trackpad Speed scales it.")
+    static let tapDragFootnote = String(localized: "In \(title): how fast the second tap must follow the first to start a drag. Shorter (left) is stricter and avoids accidental drags; longer (right) is easier to trigger.")
     /// After Hold, Then Drag's footnote while Trackpad Only is on: the pad has its own drags.
-    static let holdThenDragNote = "Not used in \(title): there a double tap that you hold and move drags."
+    static let holdThenDragNote = String(localized: "Not used in \(title): there a double tap that you hold and move drags.")
 
     static func footnote(mac: String, device: String, macTakes: Bool) -> String {
-        macTakes ? "Turns this \(device) into a trackpad and keyboard for \(mac), with no picture: for when you can see \(mac)’s own screen, such as on a TV."
-                 : "Update Sill on \(mac) to use this \(device) as its trackpad with no picture."
+        macTakes ? String(localized: "Turns this \(device) into a trackpad and keyboard for \(mac), with no picture: for when you can see \(mac)’s own screen, such as on a TV.")
+                 : String(localized: "Update Sill on \(mac) to use this \(device) as its trackpad with no picture.")
     }
 }

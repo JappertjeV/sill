@@ -4,7 +4,7 @@ import CoreAudio
 import AppKit
 import StreamProtocol
 
-// The laptop widgets' Mac side (kind 67, Widgets.swift): the Mac's output volume (CoreAudio, no
+// The laptop widgets' Mac side (kind 69, Widgets.swift): the Mac's output volume (CoreAudio, no
 // permissions) and a Spotify bridge (AppleScript to the desktop app; one-time Automation prompt).
 //
 // Nothing asks once a second: CoreAudio says when the output or its volume changes, Spotify when what it plays does

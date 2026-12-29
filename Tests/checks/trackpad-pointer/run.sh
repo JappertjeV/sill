@@ -1,6 +1,6 @@
 #!/bin/bash
 # TrackpadPointer (Sources/SillHost), where the input of a device that is only the Mac's trackpad lands (kind 51,
-# issue #551): at the Mac's own pointer, moved by InputEvent.nudge across the Mac's displays.
+# issue #551): at the Mac's own pointer, moved by InputEvent.trackpadMove across the Mac's displays.
 #   Tests/checks/trackpad-pointer/run.sh             compile and run the check
 #   Tests/checks/trackpad-pointer/run.sh --mutants   one-line mutants of TrackpadPointer.swift; each must fail it
 here="$(cd "$(dirname "$0")" && pwd)"

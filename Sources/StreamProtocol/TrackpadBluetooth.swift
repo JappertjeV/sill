@@ -39,7 +39,7 @@ public enum TrackpadBluetooth {
         fileprivate var valid: Bool {
             guard sequence != 0, x.isFinite, y.isFinite else { return false }
             guard let event else { return true }
-            if case .nudge = event { return false }
+            if case .trackpadMove = event { return false }
             return TrackpadBluetooth.supports(event)
         }
     }
@@ -47,7 +47,7 @@ public enum TrackpadBluetooth {
     public static func supports(_ event: InputEvent) -> Bool {
         switch event {
         case .pointer(let action, let x, let y): return action != .move && x.isFinite && y.isFinite
-        case .nudge(let x, let y), .scrollGesture(_, let x, let y): return x.isFinite && y.isFinite
+        case .trackpadMove(let x, let y), .scrollGesture(_, let x, let y, _): return x.isFinite && y.isFinite
         case .scroll(let x, let y, let dx, let dy): return x.isFinite && y.isFinite && dx.isFinite && dy.isFinite
         default: return false
         }
@@ -69,9 +69,9 @@ public enum TrackpadBluetooth {
             plain.append(UInt8(index + 1))
             append(x.bitPattern, to: &plain)
             append(y.bitPattern, to: &plain)
-        case .scrollGesture(let phase, let x, let y):
+        case .scrollGesture(let phase, let x, let y, let reversed):
             guard let index = phases.firstIndex(of: phase) else { return nil }
-            plain.append(UInt8(index + 5))
+            plain.append(UInt8(index + (reversed == true ? 10 : 5)))       // 9 is a scroll's deltas
             append(x.bitPattern, to: &plain)
             append(y.bitPattern, to: &plain)
         case .scroll(let x, let y, let dx, let dy):
@@ -100,6 +100,7 @@ public enum TrackpadBluetooth {
             case (0, 25): event = nil
             case (1...4, 41): event = .pointer(buttons[Int(bytes[24]) - 1], x: number(25), y: number(33))
             case (5...8, 41): event = .scrollGesture(phases[Int(bytes[24]) - 5], x: number(25), y: number(33))
+            case (10...13, 41): event = .scrollGesture(phases[Int(bytes[24]) - 10], x: number(25), y: number(33), reversed: true)
             case (9, 57): event = .scroll(x: number(25), y: number(33), dx: number(41), dy: number(49))
             default: return nil
             }
@@ -128,7 +129,7 @@ public enum TrackpadBluetooth {
             x = frame.x
             y = frame.y
             var events: [InputEvent] = []
-            if dx != 0 || dy != 0 { events.append(.nudge(dx: dx, dy: dy)) }
+            if dx != 0 || dy != 0 { events.append(.trackpadMove(dx: dx, dy: dy)) }
             if let event = frame.event { events.append(event) }
             return events
         }
@@ -186,7 +187,7 @@ public enum TrackpadBluetooth {
 
         public var hasPending: Bool { !pending.isEmpty }
         public var nextIsReliable: Bool {
-            if case .nudge? = pending.first { return false }
+            if case .trackpadMove? = pending.first { return false }
             return true
         }
 
@@ -194,8 +195,8 @@ public enum TrackpadBluetooth {
             guard TrackpadBluetooth.supports(event) else { return false }
             let merged: InputEvent
             switch (pending.last, event) {
-            case (.nudge(let a, let b)?, .nudge(let dx, let dy)):
-                merged = .nudge(dx: a + dx, dy: b + dy)
+            case (.trackpadMove(let a, let b)?, .trackpadMove(let dx, let dy)):
+                merged = .trackpadMove(dx: a + dx, dy: b + dy)
             case (.scroll(_, _, let a, let b)?, .scroll(let x, let y, let dx, let dy)):
                 merged = .scroll(x: x, y: y, dx: a + dx, dy: b + dy)
             default:
@@ -213,7 +214,7 @@ public enum TrackpadBluetooth {
         public mutating func pop() -> Frame? {
             guard !pending.isEmpty else { return nil }
             let event = pending.removeFirst()
-            if case .nudge(let dx, let dy) = event {
+            if case .trackpadMove(let dx, let dy) = event {
                 x += dx
                 y += dy
                 return heartbeat()

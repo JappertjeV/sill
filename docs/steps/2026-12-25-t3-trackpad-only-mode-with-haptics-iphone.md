@@ -194,3 +194,23 @@ actor). Gaps in both came over the radio (AWDL takes it off its channel, 2026-09
 - Switch App holds ⌘ (`SwitcherHold.swift`): the switcher stays open for the pointer, until a click or 5 s without input.
 - The widget editor keeps off the fold and works with VoiceOver; its views are in files of their own.
 - Each Mac keeps its own last choice of picture or trackpad.
+
+**Joined with 0.8.0 (2026-12-29).** Main at 4bb0e6e5 merged in; what the notes above call by an older number or name:
+
+- On the wire: the Bluetooth trial is kind 68 and the widgets kind 69 (main took 57 to 67). Main holds kind 59, the window list's `trackpad`
+  and `InputEvent.nudge` for its own Trackpad Only (#558), so ours are `WindowList.trackpadPointer` and
+  `InputEvent.trackpadMove`. Nothing of ours was released. Every number, field, case, generation and stored key has its line in
+  `Tests/checks/wire-registry/registry.tsv`, claimed.
+- The host: what 0.8.0 does for a device that looks (HDR, Native Touch, holding the Virtual Desktop, following an app into full
+  screen, bringing a window forward) leaves a trackpad-only device out, and turning the mode on takes back what it had of them.
+  Its checked corrections and dictated line breaks go to the app in front (`textPlace`). `StreamCoordinator.routeInput` is input's one way
+  in, over Wi-Fi and over Bluetooth, and is in lost-input's list; the three drops of ours are counted in `in.noPlace`.
+- A scroll says which way Reverse Scrolling turned it over Bluetooth too (phases 10 to 13).
+- A launch from a widget or Control Center opens with the picture and leaves the Mac's remembered choice as it was.
+- Settings: our rows are settings of their own now (`trackpadOnly`, `macTrackingSpeed`, `tapDragSpeed`, `trackpadHaptics`,
+  `trackpadHapticStrength`, `laptopWidgets`: names for good), so a search finds them and they can be favorites. The widget editor opens as
+  the key row's does, in Settings' own pager over Touch and Trackpad or over both pages, with the swipe back; Esc closes Settings
+  from it, as from the key row's. In Trackpad Only the tour's group is Settings Tour alone.
+- The key row in Trackpad Only is the person's own where they made one, the Mac's keys in it too. Its key for an app brings
+  forward a window the app has; an app without one is not launched, and Save to Photos and Copy Text have no picture to take.
+- Our words are in the String Catalogs in English; the eight translations are not made yet.

@@ -60,7 +60,7 @@ final class TrackpadBluetoothClient: NSObject, CBCentralManagerDelegate, CBPerip
             key = supplied
             central.scanForPeripherals(withServices: [CBUUID(nsuuid: attempt)])
         case .stop:
-            finish(.failed(control.message ?? "Bluetooth stopped. Using the normal connection."), informHost: false)
+            finish(.failed(control.message ?? String(localized: "Bluetooth stopped. Using the normal connection.")), informHost: false)
         case .request:
             break
         }
@@ -70,7 +70,7 @@ final class TrackpadBluetoothClient: NSObject, CBCentralManagerDelegate, CBPerip
     /// the Mac lets go of whatever that left held as it takes the first write.
     func send(_ event: InputEvent) {
         guard state == .active else { return }
-        guard frames.push(event) else { fail("Bluetooth input backed up. Using the normal connection."); return }
+        guard frames.push(event) else { fail(String(localized: "Bluetooth input backed up. Using the normal connection.")); return }
         pump()
     }
 
@@ -78,12 +78,12 @@ final class TrackpadBluetoothClient: NSObject, CBCentralManagerDelegate, CBPerip
 
     private func tick() {
         if state == .connecting, now >= deadline {
-            fail("Bluetooth connection timed out. Using the normal connection.")
+            fail(String(localized: "Bluetooth connection timed out. Using the normal connection."))
         } else if let waitingSince, now - waitingSince >= 1 {
-            fail("Bluetooth stopped responding. Using the normal connection.")
+            fail(String(localized: "Bluetooth stopped responding. Using the normal connection."))
         } else if let motionBlockedSince, now - motionBlockedSince >= 1,
                   peripheral?.canSendWriteWithoutResponse == false {
-            fail("Bluetooth movement stalled. Using the normal connection.")
+            fail(String(localized: "Bluetooth movement stalled. Using the normal connection."))
         } else if state == .active {
             pump()
         }
@@ -114,7 +114,7 @@ final class TrackpadBluetoothClient: NSObject, CBCentralManagerDelegate, CBPerip
         guard let key, let peripheral, let characteristic else { return }
         let type: CBCharacteristicWriteType = reliable ? .withResponse : .withoutResponse
         guard let bytes = TrackpadBluetooth.seal(frame, key: key), bytes.count <= peripheral.maximumWriteValueLength(for: type) else {
-            fail("The Bluetooth link cannot fit the input packet. Using the normal connection.")
+            fail(String(localized: "The Bluetooth link cannot fit the input packet. Using the normal connection."))
             return
         }
         lastWrite = now
@@ -163,15 +163,15 @@ final class TrackpadBluetoothClient: NSObject, CBCentralManagerDelegate, CBPerip
             deadline = now + 10
             sendControl(.init(action: .request, id: attempt))
         case .unauthorized:
-            fail("Allow Bluetooth access for Sill in Settings to use this trial.")
+            fail(String(localized: "Allow Bluetooth access for Sill in Settings to use this trial."))
         case .unsupported:
-            fail("Bluetooth LE is unavailable on this device.")
+            fail(String(localized: "Bluetooth LE is unavailable on this device."))
         case .poweredOff:
-            fail("Turn Bluetooth on to use this trial.")
+            fail(String(localized: "Turn Bluetooth on to use this trial."))
         case .unknown, .resetting:
             break
         @unknown default:
-            fail("Bluetooth is unavailable. Using the normal connection.")
+            fail(String(localized: "Bluetooth is unavailable. Using the normal connection."))
         }
     }
 
@@ -191,18 +191,18 @@ final class TrackpadBluetoothClient: NSObject, CBCentralManagerDelegate, CBPerip
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
         guard self.central === central, self.peripheral === peripheral else { return }
-        fail("Bluetooth could not connect. Using the normal connection.")
+        fail(String(localized: "Bluetooth could not connect. Using the normal connection."))
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         guard self.central === central, self.peripheral === peripheral else { return }
-        fail("Bluetooth disconnected. Using the normal connection.")
+        fail(String(localized: "Bluetooth disconnected. Using the normal connection."))
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         guard self.peripheral === peripheral, let attempt else { return }
         guard error == nil, let service = peripheral.services?.first(where: { $0.uuid == CBUUID(nsuuid: attempt) }) else {
-            fail("The Mac's Bluetooth service was unavailable. Using the normal connection.")
+            fail(String(localized: "The Mac’s Bluetooth service was unavailable. Using the normal connection."))
             return
         }
         peripheral.discoverCharacteristics([CBUUID(nsuuid: TrackpadBluetooth.characteristicID)], for: service)
@@ -215,7 +215,7 @@ final class TrackpadBluetoothClient: NSObject, CBCentralManagerDelegate, CBPerip
             $0.uuid == CBUUID(nsuuid: TrackpadBluetooth.characteristicID) &&
             $0.properties.contains(.write) && $0.properties.contains(.writeWithoutResponse)
         }), peripheral.maximumWriteValueLength(for: .withoutResponse) >= TrackpadBluetooth.motionBytes else {
-            fail("The Mac's Bluetooth input channel was unavailable. Using the normal connection.")
+            fail(String(localized: "The Mac’s Bluetooth input channel was unavailable. Using the normal connection."))
             return
         }
         self.characteristic = characteristic
@@ -225,7 +225,7 @@ final class TrackpadBluetoothClient: NSObject, CBCentralManagerDelegate, CBPerip
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
         guard self.peripheral === peripheral, self.characteristic === characteristic, waitingSince != nil else { return }
         waitingSince = nil
-        guard error == nil else { fail("The Mac could not accept Bluetooth input. Using the normal connection."); return }
+        guard error == nil else { fail(String(localized: "The Mac could not accept Bluetooth input. Using the normal connection.")); return }
         if state == .connecting { update(.active) }
         pump()
     }

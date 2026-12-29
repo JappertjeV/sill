@@ -8,14 +8,15 @@ import Foundation
 /// Kind 65, device → host, only to a host whose window list says `deviceTakes` 1 or more: what the device wants sent from
 /// now on, whole each time. `{}` is everything, as each connection starts; `{"sound":false}` no sound (kind 43),
 /// `{"picture":false}` no picture (kind 1). Everything else of the session goes on, and each comes back with the message
-/// that no longer says it: the picture with a keyframe, the sound with the next packet.
+/// that no longer says it: the picture with a keyframe, the sound with the next packet (after a while with none, once the Mac
+/// captures it again).
 public struct DeviceTakes: Codable, Sendable, Equatable {
     public static let generation = 1
     /// False, or left out.
     public var picture: Bool?
     public var sound: Bool?
     /// True while this device is in Trackpad Only mode (issue #551), or left out. Sent only to a host whose
-    /// window list says `trackpad` 1 or more (`TrackpadOnly.takes`).
+    /// window list says `trackpadPointer` 1 or more (`TrackpadOnly.takes`).
     public var trackpadOnly: Bool?
     /// True while a Trackpad Only device's person has left Sill, or left out: its session goes on, but the ticks that
     /// keep its Wi-Fi awake for the next movement rest with it. Said only beside `trackpadOnly`: a device that shows the
@@ -58,13 +59,13 @@ public struct DeviceTakes: Codable, Sendable, Equatable {
     /// A host whose window list said `deviceTakes` (nil from every host before it) reads kind 65.
     public static func hostSays(_ listed: Int?) -> Bool { (listed ?? 0) >= generation }
 
-    /// What a device takes now. In Trackpad Only mode it takes neither picture nor sound, and rests once its person has
-    /// `left` Sill. Otherwise: no sound
-    /// while it is `muted`, unless it is `recording` the stream (its movie has the sound whatever Mute says),
-    /// and nothing at all once its person has `left` Sill.
-    public static func now(muted: Bool, recording: Bool, left: Bool, trackpadOnly: Bool = false) -> DeviceTakes {
+    /// What a device takes now. In Trackpad Only mode it takes neither picture nor sound, in a call or not, and rests once its
+    /// person has `left` Sill. Otherwise: no sound while it is `muted`, unless it is `recording` the stream (its movie has the
+    /// sound whatever Mute says). Once its person has `left` Sill nobody sees the picture, and nobody hears the sound but in a
+    /// call: `inCall`, an app on the Mac listens to this device's microphone, which goes on (LiveActivities.hearsMac).
+    public static func now(muted: Bool, recording: Bool, left: Bool, inCall: Bool = false, trackpadOnly: Bool = false) -> DeviceTakes {
         if trackpadOnly { return DeviceTakes(picture: false, sound: false, trackpadOnly: true, resting: left) }
-        return DeviceTakes(picture: !left, sound: !left && (recording || !muted))
+        return DeviceTakes(picture: !left, sound: left ? inCall && !muted : recording || !muted)
     }
 
     /// What a connection has said before its first kind 65: Trackpad Only if its hello asked for it (`helloTrackpadOnly`)
@@ -74,7 +75,7 @@ public struct DeviceTakes: Codable, Sendable, Equatable {
     }
 
     /// What a device says next: nothing (nil) to a host that does not read it, or when it said the same last.
-    /// `hostTrackpad`: strips `trackpadOnly` for hosts that do not advertise `WindowList.trackpad >= 1`.
+    /// `hostTrackpad`: strips `trackpadOnly` for hosts that do not advertise `WindowList.trackpadPointer >= 1`.
     public static func next(hostSays listed: Int?, hostTrackpad: Int? = nil, said: DeviceTakes, now: DeviceTakes) -> DeviceTakes? {
         guard hostSays(listed) else { return nil }
         let wire = (now.isTrackpadOnly && !TrackpadOnly.takes(hostTrackpad))

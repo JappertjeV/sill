@@ -4,16 +4,16 @@ import Foundation
 /// the Mac is on a TV or across the desk, and its own screen is what the person looks at.
 ///
 /// Carried on kind 65 (`DeviceTakes.trackpadOnly`) and in `Hello.trackpadOnly` (for initial connect intent),
-/// gated by `WindowList.trackpad` (`generation = 1`). While it is on, the host sends this device no frames,
+/// gated by `WindowList.trackpadPointer` (`generation = 1`). While it is on, the host sends this device no frames,
 /// thumbnails, sound, cursor shapes or pointer updates, stops capturing when no other device shows a picture,
 /// goes on sending it the window list (its taskbar), and lands the device's input where the Mac's own pointer is, on whichever display that is: its `x` and `y`
-/// are replaced by that place, and the pointer moves by `InputEvent.nudge`, in widths of the main display.
+/// are replaced by that place, and the pointer moves by `InputEvent.trackpadMove`, in widths of the main display.
 public enum TrackpadOnly {
-    /// `WindowList.trackpad` from a host that takes `DeviceTakes.trackpadOnly`, `Hello.trackpadOnly`,
-    /// `WindowCommand.Action.focus` and `InputEvent.nudge`.
+    /// `WindowList.trackpadPointer` from a host that takes `DeviceTakes.trackpadOnly`, `Hello.trackpadOnly`,
+    /// `WindowCommand.Action.focus` and `InputEvent.trackpadMove`.
     public static let generation = 1
 
-    /// Whether a host whose window list says `trackpad` supports Trackpad Only mode.
+    /// Whether a host whose window list says `trackpadPointer` supports Trackpad Only mode.
     public static func takes(_ trackpad: Int?) -> Bool { (trackpad ?? 0) >= generation }
 
     /// Whether a device's hello asks to start in Trackpad Only mode.
@@ -34,22 +34,22 @@ public struct TrackpadShortcut: Identifiable, Hashable, Sendable {
     }
 
     public static let all: [TrackpadShortcut] = [
-        TrackpadShortcut(id: "dictation", label: "Dictation", systemImage: "mic.fill"),
-        TrackpadShortcut(id: "spotlight", label: "Spotlight", systemImage: "magnifyingglass"),
-        TrackpadShortcut(id: "missionControl", label: "Mission Control", systemImage: "rectangle.3.group"),
-        TrackpadShortcut(id: "showDesktop", label: "Desktop", systemImage: "macwindow"),
-        TrackpadShortcut(id: "appSwitcher", label: "Switch App", systemImage: "square.stack.3d.up"),
-        TrackpadShortcut(id: "playPause", label: "Play / Pause", systemImage: "playpause.fill"),
-        TrackpadShortcut(id: "mute", label: "Mute", systemImage: "speaker.slash.fill"),
-        TrackpadShortcut(id: "volumeDown", label: "Vol −", systemImage: "speaker.wave.1.fill"),
-        TrackpadShortcut(id: "volumeUp", label: "Vol +", systemImage: "speaker.wave.3.fill"),
-        TrackpadShortcut(id: "brightnessDown", label: "Dim", systemImage: "sun.min.fill"),
-        TrackpadShortcut(id: "brightnessUp", label: "Bright", systemImage: "sun.max.fill"),
-        TrackpadShortcut(id: "screenshot", label: "Screenshot", systemImage: "camera.viewfinder"),
-        TrackpadShortcut(id: "copy", label: "Copy", systemImage: "doc.on.doc"),
-        TrackpadShortcut(id: "paste", label: "Paste", systemImage: "doc.on.clipboard"),
-        TrackpadShortcut(id: "undo", label: "Undo", systemImage: "arrow.uturn.backward"),
-        TrackpadShortcut(id: "lockScreen", label: "Lock Mac", systemImage: "lock.fill"),
+        TrackpadShortcut(id: "dictation", label: String(localized: "Dictation"), systemImage: "mic.fill"),
+        TrackpadShortcut(id: "spotlight", label: String(localized: "Spotlight"), systemImage: "magnifyingglass"),
+        TrackpadShortcut(id: "missionControl", label: String(localized: "Mission Control"), systemImage: "rectangle.3.group"),
+        TrackpadShortcut(id: "showDesktop", label: String(localized: "Desktop"), systemImage: "macwindow"),
+        TrackpadShortcut(id: "appSwitcher", label: String(localized: "Switch App"), systemImage: "square.stack.3d.up"),
+        TrackpadShortcut(id: "playPause", label: String(localized: "Play / Pause"), systemImage: "playpause.fill"),
+        TrackpadShortcut(id: "mute", label: String(localized: "Mute"), systemImage: "speaker.slash.fill"),
+        TrackpadShortcut(id: "volumeDown", label: String(localized: "Vol −"), systemImage: "speaker.wave.1.fill"),
+        TrackpadShortcut(id: "volumeUp", label: String(localized: "Vol +"), systemImage: "speaker.wave.3.fill"),
+        TrackpadShortcut(id: "brightnessDown", label: String(localized: "Dim"), systemImage: "sun.min.fill"),
+        TrackpadShortcut(id: "brightnessUp", label: String(localized: "Bright"), systemImage: "sun.max.fill"),
+        TrackpadShortcut(id: "screenshot", label: String(localized: "Screenshot"), systemImage: "camera.viewfinder"),
+        TrackpadShortcut(id: "copy", label: String(localized: "Copy"), systemImage: "doc.on.doc"),
+        TrackpadShortcut(id: "paste", label: String(localized: "Paste"), systemImage: "doc.on.clipboard"),
+        TrackpadShortcut(id: "undo", label: String(localized: "Undo"), systemImage: "arrow.uturn.backward"),
+        TrackpadShortcut(id: "lockScreen", label: String(localized: "Lock Mac"), systemImage: "lock.fill"),
     ]
 
     public static let defaultIDs: [String] = [

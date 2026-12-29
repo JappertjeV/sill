@@ -328,6 +328,21 @@ write straight to the strong keychain and only your own dev Macs need the reset 
       require-pairing; do security delete-generic-password -s me.saffer.sill.remote -a $a; done`, and
       the "Sill Remote Access" key in Keychain Access — and re‑pair. On a Mac you own, never in CI.
 
+### The widgets' App Group (once, on developer.apple.com, before the widgets are merged)
+
+Sill's widgets are a second program inside Sill for iPhone and iPad, `me.saffer.sill.widgets`, and the two share one small
+folder, the App Group `group.me.saffer.sill`. Until Apple knows both, no build of the app can be signed for a device or for
+TestFlight (the simulator needs none of it). Certificates, Identifiers & Profiles › Identifiers:
+
+- [ ] Add an App Group, `group.me.saffer.sill`.
+- [ ] Add an App ID, `me.saffer.sill.widgets`, with App Groups on and that group chosen.
+- [ ] Open the App ID `me.saffer.sill`, turn App Groups on, the same group. Its profiles are made again at the next build
+      (`-allowProvisioningUpdates`).
+
+`Scripts/release-ios.sh` puts the entitlements into an archive made without signing (TestFlight's and the nightly's), and
+refuses an .ipa whose app or widgets came out without the group. The version and the build number stand in the project four
+times since, twice for each target, always the same (`--bump` changes all; `Tests/checks/quick-widget` compares them).
+
 ### 6. Homebrew
 
 Sill for Mac is a cask, `sill`, in Sill's own tap. Homebrew's main repository (homebrew/cask)
@@ -419,6 +434,24 @@ with no reviewer), so this key is what tells a release Noah made from a build CI
       publish it (part 2), though no Sill installs it through Update Now: the audit checks every release from
       the lowest version you signed, so leaving it unsigned would leave the versions between it and the next
       signed one checked by their manifests alone (the fifth security pass's N12 b).
+- [ ] The post-quantum update key (docs/post-quantum-plan.md, step 5; macOS 26 or later; optional, whenever Noah wants it). While
+      `releaseQuantumKeys` is empty nothing changes for anybody. In Terminal.app, never a terminal inside the Claude app:
+      1. `Scripts/sign-update.sh --install-signer` from the commit you read (the signer's folder is locked: unlock it first, and
+         lock it again after). The first signing after this change needs it anyway, key or no key: the recorded trust now has the
+         line `releaseQuantumKeys`, `quantumKeys` and the file's name.
+      2. `Scripts/sign-update.sh --new-pq-key`: makes an ML-DSA-65 key, keeps its seed in the login keychain (service
+         `me.saffer.sill.update-signing`, account `ml-dsa-65`, not synchronizable) and prints the public key (2,604 characters on
+         one line) and its key ID.
+      3. One copy off the Mac, as for the first key: `security find-generic-password -s me.saffer.sill.update-signing -a
+         ml-dsa-65 -w`, Allow, never Always Allow; 44 characters.
+      4. The public key into `Sources/SillMenuBar/UpdateManifest.swift`, `releaseQuantumKeys` (one line, a commit of its own):
+         that part is public, and an agent can do it. `Tests/checks/update-install` checks that it is usable. Then
+         `--install-signer` again from that commit.
+      5. From the first release that carries it on, `sign-update.sh v<version>` signs with both keys under one Touch ID and uploads
+         `Sill.zip.manifest-pq`, then `Sill.zip.manifest`; without the key it signs nothing.
+      Every Sill that carries the key, on macOS 26 or later, then installs only releases signed with both. So never publish a later
+      release without the file; and if the key is lost, the way out is the first key's: a release installed by hand once, with a new
+      key or none.
 - Rotation: a release carries both keys and is signed with the old one (`--install-signer` from it first:
       the trust then lists both); the next is signed with the new one; a later one drops the old. Lost: releases go out without a manifest (Update Now doesn't show;
       Open Release Page… as before) until one carrying a new key is installed by hand once (say so in its
@@ -491,12 +524,17 @@ with no reviewer), so this key is what tells a release Noah made from a build CI
 
 ## Part 2: every release
 
+- [ ] Rehearse it first, days before: `Scripts/release-rehearsal.sh --version <version> --ref origin/main` reads
+      everything below that can be read (versions, the permission sentences and their languages, the privacy manifests and
+      page, the App Store texts' lengths, the screenshots' sizes, the certificate's end) and runs the checks a release
+      rests on; `--heavy`, from a checkout of the commit, builds both apps as a release does. It sends nothing anywhere.
+      Its blockers come first, each with where to mend it.
 - [ ] Versions: one number for both apps. From 0.5.1 on, a release's Sill for Mac and Sill for
       iPhone and iPad carry the same version (Noah, 2026-10-09: "I want the release in the
       GitHub to line up with the app version, I want all versions to be 0.5.1"), set together
       in the release's pull request: Sill for Mac's `CFBundleShortVersionString` in
-      `Packaging/Info.plist`, and the iOS app's MARKETING_VERSION in both configurations of
-      `iOSClient/Sill.xcodeproj` (target Sill › General). The tag is `v` + that number, and the
+      `Packaging/Info.plist`, and the iOS project's MARKETING_VERSION, four lines in
+      `iOSClient/Sill.xcodeproj`: both configurations of the target Sill and of SillWidgets. The tag is `v` + that number, and the
       GitHub Release, its assets (`.build/Sill-<version>.dmg`), TestFlight's version and the App
       Store's all say it. The build numbers stay each app's own: Sill for Mac's is the commit
       count, which make-app.sh stamps in; the iOS app's, CURRENT_PROJECT_VERSION in both
@@ -510,7 +548,9 @@ with no reviewer), so this key is what tells a release Noah made from a build CI
       never a Sill for Mac 0.4.1). A release that changes only one app is Noah's call: both at
       the new number, or the other left at its last (nothing in the code compares the two).
       main carries the next release's number, both apps together, from soon after the last
-      release on, or the release's own number once its release starts: 0.7.1 since 2026-12-09 (branch
+      release on, or the release's own number once its release starts: 0.8.0 since the merge of branch
+      `version-0-8-0` (the feature release after 0.7.0; 0.7.1 was never released, and its TestFlight builds stay under 0.7.1
+      until they expire), 0.7.1 from 2026-12-09 until then (branch
       `version-0-7-1`: 0.7.0 is released for the Mac and went to App Review that day, and a train that
       App Review has approved takes no more uploads, so the nightlies move on), 0.7.0 from 2026-12-08 (branch
       `version-0-7-0`: the feature release after 0.6.2, whose 0.6.3 train was never released; 0.6.3's
@@ -994,7 +1034,7 @@ Scripts/release-ios.sh --privacy-report   # what the archive's privacy manifest 
 ```text
 Sill puts your Mac on your iPhone and iPad. Pick any window, or the whole desktop, and use it with touch, a trackpad, a keyboard or Apple Pencil.
 
-It needs the free Sill for Mac 0.4.0 or later, from https://getsill.app/download, on a Mac with macOS 14 or later (Apple silicon or Intel). Open Sill for Mac and allow Screen Recording and Accessibility, then open Sill on your iPhone or iPad on the same Wi-Fi and tap your Mac. The first time, pair: scan the code your Mac shows, or type it. Over a USB cable, it pairs by itself.
+It needs the free Sill for Mac 0.4.0 or later, from https://getsill.app/download, on a Mac with macOS 14 or later (Apple silicon or Intel). Open Sill for Mac and allow Screen Recording and Accessibility, then open Sill on your iPhone or iPad on the same Wi-Fi and tap your Mac. The first time, pair: scan the code your Mac shows, or type it. Over a USB cable, click Allow on your Mac instead.
 
 To send feedback, take a screenshot while you use Sill, or use Send Beta Feedback in TestFlight. Write to support@getsill.app for anything else.
 ```
@@ -1096,6 +1136,50 @@ repository only, and revoke it (Users and Access › Integrations) when TestFlig
 use; a revoked key stops at once. Uploading from this Mac with `release-ios.sh --upload` needs no
 key at all. A run takes about 5 minutes of macOS time (What it costs, below).
 
+## Tip Jar
+
+The iPhone and iPad app's Tip Jar (docs/tip-jar-plan.md) has **no switch in the code**. The row shows by itself where the App
+Store sells tips, and is absent, with no message, everywhere else. On and off is App Store Connect's, with no new version.
+
+**One rule decides when it can start:** Apple reviews the first consumable and the first subscription only together with a new
+version of the app (https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase/).
+So the products go in with a version's submission, and from then on tips are turned on and off without one. A version sent without
+them is fine: its row never shows, and the next version carries them, with no change in the code.
+
+Once, by the Account Holder:
+
+- [ ] Business › Agreements: Paid Apps accepted, bank account and tax form in, and the agreement says **Active**. Until then no
+      product can be tried, on TestFlight or by App Review.
+- [ ] The EU trader status looked at again (metadata §2).
+- [ ] The In-App Purchase capability: on by itself for the App ID `me.saffer.sill`, and it needs no entitlement in the project.
+      Look once: developer.apple.com › Identifiers › me.saffer.sill › In-App Purchase is ticked.
+- [ ] The 39 products, as `iOSClient/TipJar.storekit` lists them: 21 consumables, and 18 one-month subscriptions in one group, **all
+      at level 1**. US price = the number in the id. Family Sharing off, multiple seats off, and each **Remove from sale** for now.
+
+With the version that carries them:
+
+- [ ] Tried on TestFlight: one time, monthly, cancel Apple's sheet, change the monthly amount, cancel it. TestFlight's own App Store
+      returns products that are not on sale or not approved, so **every tester outside the EU sees the row** from the day the products
+      exist; nobody is charged there, and the page says so.
+- [ ] `docs/app-store-metadata.md`, "The version that carries the Tip Jar": the review notes and the description's two links.
+- [ ] `site/privacy.html`: the app now asks the App Store about tips when Settings opens, so "talks only to Sill on your own Mac"
+      needs its exception. This one goes with the version, not with the sale.
+- [ ] The products and the subscription group are in the same submission as the version. If Apple turns one down, remove it from the
+      submission and the rest goes on.
+- [ ] App Privacy stays "Data Not Collected": Apple handles the purchase, and Sill gets nothing it could keep.
+
+**On**, any day after Apple approved them:
+
+- [ ] `site/terms.html` changed and live: "no in-app purchase" and "Neither app sells anything" stop being true that day.
+- [ ] Each product › Availability › Edit: every country but the 27 of the EU, and new countries not added by themselves. Leave out:
+      Austria, Belgium, Bulgaria, Croatia, Cyprus, Czechia, Denmark, Estonia, Finland, France, Germany, Greece, Hungary, Ireland, Italy, Latvia, Lithuania, Luxembourg, Malta, Netherlands, Poland, Portugal, Romania, Slovakia, Slovenia, Spain, Sweden.
+      The app leaves the same 27 out by itself (`TipJar.noTipsIn`, checked).
+
+**Off**, also in an emergency: the same place, **Remove from Sale**. Apple puts it into effect at once; an app that is running drops
+the row the next time Settings opens after an hour, and a purchase tried before that fails without a charge. Know first: removing a
+monthly tip from sale also stops the renewals of the people who have it. To stop new tips only, take the one-time ones off and
+leave the monthly ones.
+
 ## Nightlies
 
 `.github/workflows/nightly.yml` (2026-10-29; issue #134) builds main every night it moved, at 09:17
@@ -1141,8 +1225,8 @@ What a nightly is:
   words afterwards: `asc.swift whats-new` (it always replaces) or TestFlight › the build › Test
   Details. `asc.swift distribute` by hand keeps a build's words too unless given
   `--replace-whats-new` (docs/nightly-whats-new-plan.md).
-- Versions: what main says (0.7.1 since 2026-12-09, 0.7.0 being released; 0.7.0 from 2026-12-08, the 0.7 release's number, until then; 0.6.3 from App Review's approval of 0.6.2 until then, part 2's first item; 0.6.2 from App Review's approval of 0.6.1 until then; 0.6.1 from App Review's approval of 0.6.0 until then; 0.6.0 from 2026-10-31, its release builds 0.6.0 (1276), and 0.5.5 the pre-release number from 2026-10-29), with the commit count as
-  the build number on both apps, as in "Sill 0.7.1 (2310)". The store release's own build is uploaded with the same number
+- Versions: what main says (0.8.0 since branch `version-0-8-0`; 0.7.1 from 2026-12-09 until then, 0.7.0 being released; 0.7.0 from 2026-12-08, the 0.7 release's number, until then; 0.6.3 from App Review's approval of 0.6.2 until then, part 2's first item; 0.6.2 from App Review's approval of 0.6.1 until then; 0.6.1 from App Review's approval of 0.6.0 until then; 0.6.0 from 2026-10-31, its release builds 0.6.0 (1276), and 0.5.5 the pre-release number from 2026-10-29), with the commit count as
+  the build number on both apps, as in "Sill 0.8.0 (4600)". The store release's own build is uploaded with the same number
   (`Scripts/release-ios.sh --build-number "$(git rev-list --count HEAD)" --upload`), never `--bump`: App Store Connect wants a
   version's build numbers to rise, and the nightlies have already used the commit counts under that version. Never committed: make-app.sh has always
   stamped the count into the Mac's bundle, and `--build-number` gives it to xcodebuild for the run.
@@ -1213,7 +1297,7 @@ For a nightly tester:
 - The update check never offers a nightly: it reads only
   `https://api.github.com/repos/Saffsanity/sill/releases/latest`, which never lists a pre-release
   (`UpdatePolicy.feed`), refuses an answer that says `prerelease` anyway (`UpdatePolicy.release`), and
-  "nightly" is no version. A nightly Sill.app says main's version with its build number (0.5.5 until 2026-10-31, 0.6.0 until App Review approved 0.6.0, 0.6.1 until it approved 0.6.1, 0.6.2 until it approved 0.6.2, 0.6.3 until 2026-12-08, 0.7.0 until 2026-12-09, 0.7.1 since), so the update check offered a nightly that said 0.5.5 the 0.6.0 release once that was published, like everyone else's. A nightly from before 0.6.2 is never offered the release of the version it says: its check offers only a higher version and build numbers don't count (`UpdatePolicy`: `version > running`), so the nightlies saying 0.6.1 were not offered the 0.6.1 release, and whoever runs one swaps it for the download by hand (settings, permissions and pairings carry over). A nightly with Update Now (from 2026-11-15 on, the candidate of 0.6.2 first) is offered the release of its own version when that release was built from its commit or a later one (the plan's §16.3: tag the candidate's commit or a later one). Say which holds wherever a nightly is offered to someone (found 2026-11-11, while writing to reporters).
+  "nightly" is no version. A nightly Sill.app says main's version with its build number (0.5.5 until 2026-10-31, 0.6.0 until App Review approved 0.6.0, 0.6.1 until it approved 0.6.1, 0.6.2 until it approved 0.6.2, 0.6.3 until 2026-12-08, 0.7.0 until 2026-12-09, 0.7.1 until branch `version-0-8-0`, 0.8.0 since), so the update check offered a nightly that said 0.5.5 the 0.6.0 release once that was published, like everyone else's. A nightly from before 0.6.2 is never offered the release of the version it says: its check offers only a higher version and build numbers don't count (`UpdatePolicy`: `version > running`), so the nightlies saying 0.6.1 were not offered the 0.6.1 release, and whoever runs one swaps it for the download by hand (settings, permissions and pairings carry over). A nightly with Update Now (from 2026-11-15 on, the candidate of 0.6.2 first) is offered the release of its own version when that release was built from its commit or a later one (the plan's §16.3: tag the candidate's commit or a later one). Say which holds wherever a nightly is offered to someone (found 2026-11-11, while writing to reporters).
 - Going back: on the Mac, quit Sill, download the release from https://getsill.app/download and
   replace Sill in Applications; nothing to set up again. On a device, TestFlight › Sill › Previous
   Builds installs an earlier build, and the App Store installs the release over a TestFlight build
@@ -1308,25 +1392,72 @@ The first run, for Noah:
 
 What it costs: nothing, in a public repository. A night is three jobs on `xcode-27`: about 2 minutes
 to decide, for Sill for Mac the pure checks (25 minutes on 2026-12-23, 85 with 0.7.1's tree the day
-after) and 7 minutes more (the build, two notarizations; measured before Sill Camera was inside; the
-job's limit is 180), and 10 for Sill for
+after, 120 with 0.8's fifth wave on 2026-12-28) and 7 minutes more (the build, two notarizations; measured before Sill Camera was
+inside; the job's limit is 330), and 10 for Sill for
 iPhone and iPad plus App Store Connect's processing, which the job waits out (usually 10 to 40
 minutes). Apple charges nothing for notarization or TestFlight.
 
 ## Releasing from GitHub Actions
 
 Two workflows run on GitHub's own Macs. `.github/workflows/ci.yml` checks every pull request and
-every push to `main` (not a change to documents, the site or the design files alone): it builds
+every push to `main` (not a change to documents, the site or the design files alone), on five Macs side by side: it builds
 the Mac side with `swift build -c release`, makes the app bundle with Sill Camera inside for both
 architectures and checks it (`Scripts/camera-check/package.sh --universal`: signed for nobody, nothing
-installed or kept), runs the pure checks (`Tests/checks/run-all.sh`),
+installed or kept), runs the pure checks, a third on each of three (`Tests/checks/run-all.sh --shard`),
 builds the iOS app for the simulator without signing, and runs the CLI where it needs no capture or
-encoder. `.github/workflows/release.yml` runs when a tag `v<version>` is pushed, or by hand (Actions
+encoder. "Build and check", at the end, is green only when all of that passed; it is the one to look at, and
+appears in a run's list once the five have ended. `.github/workflows/release.yml` runs when a tag `v<version>` is pushed, or by hand (Actions
 › Release › Run workflow) with such a tag. Both use no secret until you turn signing on, and then
 only release.yml's publish job, in the environment `release` (Secrets and variables). A third,
 `.github/workflows/testflight.yml`, runs only by hand: TestFlight from GitHub Actions, above. A
 fourth, `.github/workflows/nightly.yml`, builds both apps from main every night it moved: Nightlies,
 above.
+
+### A draft is checked only when asked
+
+Since 2026-12-26 a push to a pull request that is a **draft** starts no check: ninety drafts pushed to all
+day had put GitHub's Macs twelve hours behind. A pull request that is not a draft, `main`, the nightly and
+releases are checked as before. To ask for a draft's check, any one of:
+
+- [ ] **Mark it ready for review**, when it is done. (An agent never does: that is Noah's.)
+- [ ] **By hand, the way for an agent:** `gh workflow run ci.yml --repo Saffsanity/sill --ref <branch>`, or
+      Actions › CI › Run workflow with the branch chosen. It checks the branch as it is, not merged with
+      main, and works while the pull request has a conflict. Merge main into the branch first: a branch
+      without this change is checked, but its "Check asked for" goes on waiting or, with only #748's,
+      says "Asked for" in green before there is a result.
+- [ ] **The label `run-checks`** on the pull request. The first time, type the name in the Labels menu and
+      create it there. It does nothing on a draft from a fork (mark that one ready), and nothing while the
+      pull request has a conflict (ask by hand).
+
+Ask once the work is finished, and not just before marking it ready, which checks it again. Each ask is for
+the newest commit: after another push, ask again (the label: take it off, put it back). GitHub's "Re-run" of
+a skipped run does not ask.
+
+**What GitHub shows.** A run is still listed for each push, its jobs skipped: that takes no Mac. GitHub
+counts a skipped job as a success ("[A job that is skipped will report its status as
+"Success"](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions)"),
+so `.github/workflows/draft.yml` puts a commit status beside it, "Check asked for", which waits: "NOT
+CHECKED: a draft…". The commit then counts as pending, never as passed. `gh pr checks` calls it pending too,
+so `--watch` on a draft nobody asked for never ends. **Asked for by the label or by hand, this line is where
+the result shows:** "Asked for…" while the check waits or runs, then "Passed…" or "FAILED…". GitHub leaves
+a run started that way out of the pull request's own list, whose "Build and check" goes on saying "Skipped"
+(seen on 2026-12-27, #756). Marked ready, "Build and check" in the list has the result. A draft that changes documents alone shows nothing, as before.
+
+**A draft from a fork gets no such line.** GitHub gives its runs a token that only reads. Its page shows the
+skipped jobs alone, which GitHub counts as passed: there, look for whether "Build and check" ran or says
+"Skipped". Nor does a draft that conflicts with its base get the line: GitHub starts nothing for it, so
+its newest commit shows no check at all.
+
+(Until 2026-12-27 `draft.yml` used `pull_request_target`, which would reach forks and conflicts too. GitHub
+has blocked it in public repositories since 2026-12-02 unless a policy under Settings › Actions › Policies
+allows it, so it never ran: docs/steps/2026-12-27-draft-check-repair.md.)
+
+A draft stacked on a branch without this change is still checked at every push, without the line, until main
+is merged into either branch.
+
+**A merge does not wait for the check**, before this change or after: main's ruleset (read on 2026-12-26)
+asks for a pull request, with no approval and no required check. A draft cannot be merged; one just marked
+ready can be, before its check has ended. Look for "Build and check" itself.
 
 ### Why the download link did not work before 2026-09-26
 
@@ -1597,11 +1728,14 @@ GitHub's prices on 2026-09-25 ([runner pricing](https://docs.github.com/en/billi
 - The TestFlight workflow (by hand only) takes about 5 minutes a run, under 10: some 50 included
   minutes, or about $0.30 once they are gone.
 - One CI run takes about 10 minutes (under 15; about an hour since 0.7.1, whose pure checks are
-  136; 100 minutes on 2026-12-24, 85 of them the pure checks, before the app bundle's build): about $0.60 once the included minutes are gone,
+  136; 107 minutes on 2026-12-26, 83 of them the 197 pure checks, before those compiled in one pass; 95 to 155 for 0.8's waves, and since 2026-12-28 the same
+  work on five Macs at once, 26 to 41 minutes by those waves' times, not yet seen on GitHub): about $0.60 once the included minutes are gone,
   and about 100 included minutes before that, so the month's included minutes cover some 15 to 20
-  runs on Free. Each push to a pull request (drafts too) is a run, so a busy day of pushes can
+  runs on Free. Each push to a pull request (drafts too) is a run, which cancels the one its older
+  commit still has; each push to main is a run nothing cancels. A busy day of pushes can still
   use a week's share; making the repository public ends the question. A verify-only release
-  takes about the same (the disk image adds well under a minute). A signed release also waits for
+  takes about the same (the disk image adds well under a minute). (Since 2026-12-26 a push to a draft
+  is no such run: "A draft is checked only when asked", above.) A signed release also waits for
   Apple's notary service twice (the zip, then the disk image), usually 15 to 30 minutes in all.
   The mutants (CI started by hand with "mutants" ticked) run a job for each check with mutants,
   read from the folders (32 checks on 2026-09-27, 66 on 2026-11-12), each job allowed 120 minutes
@@ -1624,8 +1758,8 @@ software on it can change. `macos-latest` is macOS 26 with Xcode 26.0.1 to 26.6,
 has Xcode 16.0 to 16.4 and 26.0.1 to 26.3; Sill has not been built with those. A step
 (`.github/actions/select-xcode`, asked for version 27) selects the newest Xcode 27 that is not a
 beta and prints `xcodebuild -version`: on today's image that is Xcode 27.0 (27A266a), since the
-image installs 27.1 under a name that says beta. CI's build job takes it for the Mac side (SwiftPM,
-the pure checks, the CLI) and, right before the iOS app, asks again for version 27.1 with
+image installs 27.1 under a name that says beta. CI takes it for the Mac side (SwiftPM, the CLI) and
+the pure checks, and in the iOS app's job asks for version 27.1 with
 `allow-beta`: the newest 27.1 that is not a beta, else its newest release candidate or beta (with
 a notice; today `Xcode_27.1_beta.app`), because the iOS app needs the iOS 27.1 SDK
 (docs/iphone-duo-plan.md). The mutants job asks for 27. On an image without an Xcode 27, CI warns

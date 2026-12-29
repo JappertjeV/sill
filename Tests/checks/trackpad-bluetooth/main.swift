@@ -22,7 +22,9 @@ let ended = InputEvent.scrollGesture(.ended, x: 0.5, y: 0.5)
 
 let key = Data(repeating: 0xA7, count: 32)
 let anotherKey = Data(repeating: 0xBB, count: 32)
-for event in [nil, down, up, rightDown, rightUp, began, ended, .scroll(x: 0.5, y: 0.5, dx: 0, dy: 0.25)] {
+let against = InputEvent.scrollGesture(.began, x: 0.5, y: 0.5, reversed: true)
+let coastAgainst = InputEvent.scrollGesture(.momentumBegan, x: 0.5, y: 0.5, reversed: true)
+for event in [nil, down, up, rightDown, rightUp, began, ended, against, coastAgainst, .scroll(x: 0.5, y: 0.5, dx: 0, dy: 0.25)] {
     let frame = Bluetooth.Frame(sequence: 23, x: 0.125, y: -0.25, event: event)
     if let packet = Bluetooth.seal(frame, key: key), let received = Bluetooth.open(packet, key: key) {
         check(received.sequence == 23 && received.x == 0.125 && received.y == -0.25 && received.event == event,
@@ -47,7 +49,7 @@ let invalid: [Bluetooth.Frame] = [
     .init(sequence: 1, x: 0, y: 0, event: .pointer(.move, x: 0.5, y: 0.5)),
     .init(sequence: 1, x: 0, y: 0, event: .pointer(.leftDown, x: .nan, y: 0.5)),
     .init(sequence: 1, x: 0, y: 0, event: .text("outside the Bluetooth trial")),
-    .init(sequence: 1, x: 0, y: 0, event: .nudge(dx: 0.25, dy: 0)),
+    .init(sequence: 1, x: 0, y: 0, event: .trackpadMove(dx: 0.25, dy: 0)),
     .init(sequence: 1, x: 0, y: 0, event: .scroll(x: 0.5, y: 0.5, dx: .infinity, dy: 0)),
 ]
 for frame in invalid {
@@ -61,18 +63,18 @@ for frame in invalid {
 var queue = Bluetooth.Queue()
 var receiver = Bluetooth.Receiver()
 check(!queue.hasPending && queue.pop() == nil, "an empty queue produces no input")
-check(queue.push(.nudge(dx: 0.125, dy: 0)) && queue.push(.nudge(dx: 0.125, dy: -0.125)),
+check(queue.push(.trackpadMove(dx: 0.125, dy: 0)) && queue.push(.trackpadMove(dx: 0.125, dy: -0.125)),
       "adjacent moves are accepted")
-check(queue.push(down) && queue.push(.nudge(dx: 0.25, dy: 0)) && queue.push(up),
+check(queue.push(down) && queue.push(.trackpadMove(dx: 0.25, dy: 0)) && queue.push(up),
       "a drag can be queued while Bluetooth is busy")
 if let firstMove = queue.pop(), let press = queue.pop(), let drag = queue.pop(), let release = queue.pop() {
     check(firstMove.event == nil && firstMove.x == 0.25 && firstMove.y == -0.125,
           "adjacent moves coalesce into one cumulative frame")
-    check(receiver.take(press) == [.nudge(dx: 0.25, dy: -0.125), down],
+    check(receiver.take(press) == [.trackpadMove(dx: 0.25, dy: -0.125), down],
           "a button edge recovers lost movement before pressing the button")
     check(receiver.take(firstMove) == nil && receiver.take(press) == nil,
           "late movement and duplicate presses cannot act")
-    check(receiver.take(drag) == [.nudge(dx: 0.25, dy: 0)], "movement between edges stays inside the drag")
+    check(receiver.take(drag) == [.trackpadMove(dx: 0.25, dy: 0)], "movement between edges stays inside the drag")
     check(receiver.take(release) == [up], "release follows the drag exactly once")
     check(receiver.take(queue.heartbeat()) == [], "an idle heartbeat never repeats received movement")
 } else {
@@ -80,10 +82,10 @@ if let firstMove = queue.pop(), let press = queue.pop(), let drag = queue.pop(),
 }
 check(!queue.hasPending && queue.pop() == nil, "no movement or edge was duplicated in the queue")
 
-check(queue.push(.nudge(dx: -0.125, dy: 0.25)), "movement after a drag is accepted")
+check(queue.push(.trackpadMove(dx: -0.125, dy: 0.25)), "movement after a drag is accepted")
 check(receiver.take(queue.heartbeat()) == [], "a heartbeat cannot send movement that is still queued")
 check(queue.pop() != nil, "model losing the final movement frame in Bluetooth")
-check(receiver.take(queue.heartbeat()) == [.nudge(dx: -0.125, dy: 0.25)],
+check(receiver.take(queue.heartbeat()) == [.trackpadMove(dx: -0.125, dy: 0.25)],
       "the next heartbeat recovers the lost final movement")
 
 let scroll = InputEvent.scroll(x: 0.5, y: 0.5, dx: 0, dy: 0.125)
@@ -94,7 +96,7 @@ check(queue.pop()?.event == .scroll(x: 0.5, y: 0.5, dx: 0, dy: 0.25),
       "adjacent scroll deltas coalesce")
 check(queue.pop()?.event == ended, "scroll ends after the preceding coalesced deltas")
 check(queue.pop()?.event == scroll && !queue.hasPending, "scroll motion cannot coalesce across a boundary")
-check(!queue.push(.text("unsupported")) && !queue.push(.nudge(dx: .nan, dy: 0)) && !queue.hasPending,
+check(!queue.push(.text("unsupported")) && !queue.push(.trackpadMove(dx: .nan, dy: 0)) && !queue.hasPending,
       "invalid inputs never enter the queue")
 
 var stalled = Bluetooth.Queue()
@@ -135,7 +137,7 @@ check(!give(&gate, [sealed(2, x: 0.25, event: down), nil], at: 2.2) && posted.is
 takes = false
 check(!give(&gate, [sealed(2, x: 0.25, event: down)], at: 2.3), "what the Mac's own rules refuse is refused")
 takes = true
-check(give(&gate, [sealed(2, x: 0.25, event: down), sealed(3, x: 0.5)], at: 2.4) && posted == [.nudge(dx: 0.25, dy: 0), down, .nudge(dx: 0.25, dy: 0)]
+check(give(&gate, [sealed(2, x: 0.25, event: down), sealed(3, x: 0.5)], at: 2.4) && posted == [.trackpadMove(dx: 0.25, dy: 0), down, .trackpadMove(dx: 0.25, dy: 0)]
       && firsts == [true, false], "the same frames after a refusal: nothing was applied or lost by it")
 let until = gate.deadline
 check(give(&gate, [sealed(2, x: 0.25, event: down)], at: 3) && posted.count == 3 && gate.deadline == until, "one repeated: no error, no second press, no longer wait")
