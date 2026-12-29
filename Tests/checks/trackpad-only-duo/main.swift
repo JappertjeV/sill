@@ -602,11 +602,18 @@ do {
             check(zip(places, places.dropFirst()).allSatisfy { abs($1 - $0 - TrackpadDotGrid.step) < 0.001 }, "and one step between them")
         }
     }
+    // The hint's box leaves out whole dots, never a part of one.
+    let hole = CGRect(x: 100, y: 200, width: 210, height: 18)
+    check(!TrackpadDotGrid.stands(x: 150, y: 210, hole: hole) && !TrackpadDotGrid.stands(x: 97, y: 210, hole: hole), "no dot under the hint or against its words")
+    check(TrackpadDotGrid.stands(x: 90, y: 210, hole: hole) && TrackpadDotGrid.stands(x: 150, y: 190, hole: hole), "each beside it stands")
+    check(TrackpadDotGrid.stands(x: 150, y: 210, hole: .null), "and all of them without one")
     // Every size a cell of the deck and of the editor has, one to three cells high or wide.
     for long in stride(from: 57.0, through: 400.0, by: 5) {
         let ends = VolumeTrack.ends(long)
         check(ends.icon >= 13 && ends.start >= ends.icon + 14 && ends.end >= 10 && long - ends.start - ends.end >= 20,
               "the volume's speaker clear of the card's edge and of its track (\(long))")
+        check(ends.end - ends.knob / 2 >= 2 && ends.start - ends.icon - ends.knob / 2 >= 5,
+              "its knob clear of the edge at 100% and of the speaker at 0% (\(long))")
     }
     // The 3 × 1 Spotify bar in the deck and in the editor.
     for (width, height) in [(370.0, 93.0), (340.0, 85.0)] {
@@ -623,6 +630,14 @@ do {
     let screen = CommandLine.arguments.count > 1 ? (try? String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8)) ?? "" : ""
     check(screen.contains("let metrics: PortraitMetrics = TrackpadOnlyMode.wideKeys(width: geo.size.width) ? .regular : .phone\n"),
           "a narrow screen's key row is a phone's, in one row")
+}
+
+// MARK: - 16. A key row of one's own in the book pose
+
+do {
+    // It is the person's whole row: the other page adds none of the arrows, Spotlight or Keyboard, which it may have or leave out.
+    let row = CommandLine.arguments.count > 2 ? (try? String(contentsOfFile: CommandLine.arguments[2], encoding: .utf8)) ?? "" : ""
+    check(row.contains("} else if part == .trailing {\n                if kept.layouts[.phone] == nil {"), "a row of one's own stands alone")
 }
 
 if failures > 0 {
