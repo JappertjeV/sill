@@ -650,11 +650,11 @@ struct FavoritePicker: View {
     }
     private static let top = "Sill.settings.favorites.pick"
 
-    private var able: [SettingsSearch.Entry] { entries.filter(\.setting.canBeFavorite) }
+    private var able: [SettingsSearch.Entry] { entries.filter(\.canBeFavorite) }
 
     @ViewBuilder private var every: some View {
         ForEach(SettingsMenus.Page.allCases, id: \.self) { menu in
-            let its = able.filter { $0.setting.menu == menu }
+            let its = able.filter { $0.menu == menu }
             if !its.isEmpty {
                 Text(menu.title)
                     .font(.footnote.weight(.medium))
@@ -669,9 +669,10 @@ struct FavoritePicker: View {
     }
 
     @ViewBuilder private var found: some View {
-        let all = kept.hits(entries, typed: typed), hits = all.filter(\.setting.canBeFavorite)
-        // One of the first page's own, by its name: always there, so never added.
-        let always = all.first { !$0.setting.canBeFavorite && $0.place == .title }.map { SettingsFavorites.Copy.always($0.entry.shown) }
+        let all = kept.hits(entries, typed: typed), hits = all.filter(\.entry.canBeFavorite)
+        // One of the first page's own, by its name: there already, so not added.
+        let always = all.first { !$0.entry.canBeFavorite && $0.place == .title }
+            .map { $0.entry.onFirstScreen ? SettingsFavorites.Copy.now($0.entry.shown) : SettingsFavorites.Copy.always($0.entry.shown) }
         if hits.isEmpty {
             card { words(always ?? SettingsFavorites.Copy.none(typed)).font(.subheadline).padding(14) }
         } else {
@@ -699,7 +700,7 @@ struct FavoritePicker: View {
         let setting = entry.setting, on = chosen.contains(setting)
         // Connection Test's is a sentence: beside its menu's name there is no room for it.
         let now = hit != nil && setting == .connectionTest ? "" : state(setting)
-        let under = ([hit == nil ? nil : setting.menu?.title, now.isEmpty ? nil : now] as [String?]).compactMap { $0 }.joined(separator: " · ")
+        let under = ([hit == nil ? nil : entry.menu?.title, now.isEmpty ? nil : now] as [String?]).compactMap { $0 }.joined(separator: " · ")
         return Button { toggle(setting) } label: {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {

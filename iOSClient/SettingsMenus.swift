@@ -156,7 +156,9 @@ enum SettingsMenus {
         /// Send Audio, with Mute under it; Share Camera, with Front | Back and Mirror Camera under it; Share Microphone.
         case sendAudio, camera, microphone
         // Touch and Trackpad.
-        case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, gestures, pinch
+        /// Trackpad Only's button, in and out (TrackpadOnlyMode); then the trackpad's own: its speed and haptics, and, in Trackpad
+        /// Only, how its pointer speeds up and its drag begins. In Trackpad Only both stand on the first screen (`firstScreen`).
+        case touchMode, trackpadOnly, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, gestures, pinch
         /// Laptop Widget Layout on an iPhone Duo, which opens its editor (LaptopWidgetEditor): the laptop pose's 5 × 3 widgets.
         case laptopWidgets
         // Bar and Keys.
@@ -249,7 +251,7 @@ enum SettingsMenus {
                     .smoothing, .evenMotion, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds]
         // In the order its name says them.
         case .sound: return [.sendAudio, .camera, .microphone]
-        case .touch: return [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .gestures, .pinch, .laptopWidgets]
+        case .touch: return [.touchMode, .trackpadOnly, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .gestures, .pinch, .laptopWidgets]
         // The keys, then the bar's buttons and thumbnails. Start in Full Screen and Shake to Show Controls stay on Picture and
         // Display, where they were (Noah, 2026-12-27).
         case .bar: return [.keyRow, .rowKeys, .hideAa, .thumbnailHold, .hideThumbnails]
@@ -272,6 +274,28 @@ enum SettingsMenus {
     /// The page a row is on; nil for the first screen's and for what `content` places.
     static func page(of row: Row) -> Page? {
         Page.allCases.first { rows($0).contains(row) }
+    }
+
+    /// The same here: in Trackpad Only the trackpad's own rows are on the first screen (nil), where the picture's are otherwise.
+    static func page(of row: Row, _ h: Here) -> Page? {
+        !h.picture && firstInTrackpadOnly.contains(row) ? nil : page(of: row)
+    }
+
+    private static let firstInTrackpadOnly: [Row] = [.trackpadSpeed, .trackpadOnly]
+
+    /// What acts on the picture, on the sound that comes with it, or on what lies round it (the bar, its thumbnails, the camera's
+    /// corner, Laptop Keyboard). Trackpad Only has none of them, so none of these rows either.
+    static let ofThePicture: Set<Row> = [
+        .notices, .stream, .fullScreen,
+        .virtualDisplay, .virtualDesktop, .hdr, .prioritizeSpeed, .appliesNote, .startOnVirtual, .bringWindows, .smoothing, .evenMotion,
+        .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds,
+        .sendAudio, .touchMode, .holdThenDrag, .followPointer, .hideAa, .thumbnailHold, .hideThumbnails, .laptopKeys, .pencil, .recording,
+        .highFrameRateAway, .cameraCorner,
+    ]
+
+    /// A page's rows that can be on it here, whether or not each shows.
+    private static func rows(_ page: Page, _ h: Here) -> [Row] {
+        rows(page).filter { h.picture || self.page(of: $0, h) == page && !ofThePicture.contains($0) }
     }
 
     // MARK: - What shows here
@@ -313,6 +337,8 @@ enum SettingsMenus {
         var touchMode = true
         /// Set Up Sill Again, in the tour's group (not on a Mac that runs the iPad app, which has no first-time setup).
         var setup = false
+        /// The Mac's picture is on this screen; not in Trackpad Only.
+        var picture = true
         /// Take the Tour and What's New, the stream screen's: Trackpad Only has neither.
         var tours = true
         /// This device has a Taptic Engine (Trackpad Haptics); its Strength, while that is on.
@@ -358,6 +384,7 @@ enum SettingsMenus {
 
     /// Whether `row` shows anything here.
     static func shows(_ row: Row, _ h: Here) -> Bool {
+        guard h.picture || !ofThePicture.contains(row) else { return false }
         switch row {
         case .notices, .problem, .appliesNote, .sillHostNote: return h.macSettings
         case .macStatus: return !h.macSettings
@@ -368,7 +395,7 @@ enum SettingsMenus {
         case .awayFromHome: return h.macSettings && h.awayFromHome
         case .fullScreen, .startInFullScreen, .shake: return h.fullScreen
         case .favorites, .menus, .version, .deviceHeading, .testTop, .testParts, .testMore, .figuresFirst, .figuresRest, .connectionTest: return true
-        case .smoothing, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures,
+        case .smoothing, .trackpadOnly, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures,
              .pinch, .textFields, .suggestions, .keyRow, .rowKeys, .keys, .gameController, .recording,
              .name, .keepInBackground, .tour, .thanks, .statsForNerds, .hideAa:
             return true
@@ -400,7 +427,7 @@ enum SettingsMenus {
     /// cannot send them, where its first line says so.
     static func menus(_ h: Here) -> [Page] {
         Page.allCases.filter { page in
-            rows(page).contains { $0.kind == .setting && (shows($0, h) || ($0.macs && !h.macSettings)) }
+            rows(page, h).contains { $0.kind == .setting && (shows($0, h) || ($0.macs && !h.macSettings)) }
         }
     }
 
@@ -422,8 +449,10 @@ enum SettingsMenus {
     }
 
     /// The first screen here: the callouts (a refused change's among them) and the card, or, while the Mac's settings
-    /// do not show, the line that says why; Full Screen; Favorites; then the menus and the version.
+    /// do not show, the line that says why; Full Screen; Favorites; then the menus and the version. In Trackpad Only the trackpad's
+    /// own card has the picture's place and the way back to the picture has Full Screen's.
     static func firstScreen(_ h: Here) -> Content {
+        guard h.picture else { return Content(mac: firstInTrackpadOnly + [.favorites], device: [.menus, .version]) }
         let mac: [Row] = (h.macSettings ? [.notices, .stream] : [.macStatus]) + (h.fullScreen ? [.fullScreen] : []) + [.favorites]
         return Content(mac: mac, device: [.menus, .version])
     }
@@ -431,7 +460,7 @@ enum SettingsMenus {
     /// `page` here: the Mac's rows that show (after a refused change's callout; or the line that says why they do not),
     /// then, where there are both, "This iPad" over this device's.
     static func content(_ page: Page, _ h: Here) -> Content {
-        let all = rows(page)
+        let all = rows(page, h)
         var mac = all.filter { $0.macs && shows($0, h) }
         let hasMacs = all.contains { $0.macs && $0.kind == .setting }
         if hasMacs { mac = h.macSettings ? [.problem] + mac : [.macStatus] }
@@ -469,8 +498,8 @@ enum SettingsMenus {
             add(String(localized: "Picture in Picture"), h.pictureInPicture)
             add(String(localized: "Stats for Nerds"))
         case .sound:
-            add(String(localized: "Send Audio"), h.macSettings)
-            add(String(localized: "Mute"), h.macSettings && h.macHasSound)
+            add(String(localized: "Send Audio"), h.macSettings && h.picture)
+            add(String(localized: "Mute"), h.macSettings && h.macHasSound && h.picture)
             switch (h.camera, h.microphone) {
             case (true, true): add(String(localized: "the camera and microphone"))
             case (true, false): add(String(localized: "the camera"))
@@ -478,9 +507,9 @@ enum SettingsMenus {
             case (false, false): break
             }
         case .touch:
-            add(String(localized: "Touch Mode"), h.touchMode)
-            add(String(localized: "Trackpad Speed"))
-            add(String(localized: "Hold, Then Drag"))
+            add(String(localized: "Touch Mode"), h.touchMode && h.picture)
+            add(String(localized: "Trackpad Speed"), h.picture)
+            add(String(localized: "Hold, Then Drag"), h.picture)
             add(String(localized: "scrolling", comment: "In the line under Touch and Trackpad: Reverse Scrolling"))
             add(String(localized: "gestures", comment: "In the line under Touch and Trackpad: Three-Finger Gestures"))
             add(String(localized: "pinch", comment: "In the line under Touch and Trackpad: what Pinch does"))
@@ -489,21 +518,21 @@ enum SettingsMenus {
             add(String(localized: "your keys"))
             add(String(localized: "arrow keys"), h.arrowKeys)
             add(String(localized: "function keys"))
-            add(String(localized: "the Sound key"))
+            add(String(localized: "the Sound key"), h.picture)
             add(String(localized: "modifier keys"))
-            add(String(localized: "the Aa button"))
-            add(String(localized: "thumbnails", comment: "In the line under Bar and Keys: Hold to Show Window Controls, Hide Thumbnails While Typing"))
+            add(String(localized: "the Aa button"), h.picture)
+            add(String(localized: "thumbnails", comment: "In the line under Bar and Keys: Hold to Show Window Controls, Hide Thumbnails While Typing"), h.picture)
         case .keyboard:
             add(String(localized: "text fields"))
             add(String(localized: "autocorrect"))
             add(String(localized: "the clipboard"), h.clipboard)
-            add(String(localized: "Laptop Keyboard"), h.laptopKeyboard)
-            add(String(localized: "the Apps list"))
+            add(String(localized: "Laptop Keyboard"), h.laptopKeyboard && h.picture)
+            add(String(localized: "the Apps list"), h.picture)
             add(String(localized: "dictated line breaks"))
             add(String(localized: "⌘ shortcuts"), h.macKeyCommands)
         case .controllers:
             add(String(localized: "a connected controller"))
-            add(String(localized: "the touch controller"))
+            add(String(localized: "the touch controller"), h.picture)
         case .pencil:
             add(String(localized: "pressure and tilt"), h.iPad)
             add(String(localized: "Ignore Fingers"), h.iPad && h.pencilRowsUnder)
@@ -529,12 +558,12 @@ enum SettingsMenus {
             add(String(localized: "Unlock"), h.unlock)
         case .look:
             add(String(localized: "App Icon"), h.appIcon)
-            add(String(localized: "Around the Camera"), h.aroundCamera)
+            add(String(localized: "Around the Camera"), h.aroundCamera && h.picture)
             add(String(localized: "turning sideways"), h.duo)
             add(String(localized: "language"), h.language)
         case .about:
-            add(String(localized: "the tour"))
-            add(String(localized: "What’s New"))
+            add(h.tours ? String(localized: "the tour") : String(localized: "Settings Tour"))
+            add(String(localized: "What’s New"), h.tours)
             add(String(localized: "setup", comment: "In the line under About and Help: Set Up Sill Again"), h.setup)
             add(String(localized: "the Tip Jar"), h.tips)
             add(String(localized: "Sponsors and Contributors"))

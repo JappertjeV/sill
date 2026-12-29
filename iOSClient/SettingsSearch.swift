@@ -20,6 +20,11 @@ struct SettingsSearch {
         var choices: [String] = []
         /// The sentences under its row that are about it.
         var notes: [String] = []
+        /// Its row is on the first screen for now, as the trackpad's are in Trackpad Only (SettingsMenus.page(of:_:)).
+        var onFirstScreen = false
+        /// The menu it is in here; nil on the first screen, where a setting is no favorite: it is in view beside them.
+        var menu: SettingsMenus.Page? { onFirstScreen ? nil : setting.menu }
+        var canBeFavorite: Bool { menu != nil }
         var shown: String { SettingsSearch.shown(title) }
     }
 
@@ -64,7 +69,7 @@ struct SettingsSearch {
         all = entries.map { e in
             Indexed(entry: e, title: Self.words(without(e.title, "the Mac")),
                     plain: Self.words(([Self.everyday[e.setting] ?? ""] + e.choices.map { without($0, "the Mac") }).joined(separator: " ")),
-                    menu: Self.words(e.setting.menu?.title ?? ""),
+                    menu: Self.words(e.menu?.title ?? ""),
                     lines: e.notes.flatMap(Self.sentences).map { ($0, Self.words(without($0, " "))) })
         }
     }
@@ -84,8 +89,8 @@ struct SettingsSearch {
         let words = Self.words(typed)
         var menus: [SettingsMenus.Page?] = [], of: [SettingsMenus.Page?: [Hit]] = [:]
         for hit in hits(typed) {
-            if of[hit.setting.menu] == nil { menus.append(hit.setting.menu) }
-            of[hit.setting.menu, default: []].append(hit)
+            if of[hit.entry.menu] == nil { menus.append(hit.entry.menu) }
+            of[hit.entry.menu, default: []].append(hit)
         }
         func rank(_ menu: SettingsMenus.Page?) -> (Int, Int) {
             let named = menu.map { Self.all(words, begin: Self.words($0.title)) } ?? false

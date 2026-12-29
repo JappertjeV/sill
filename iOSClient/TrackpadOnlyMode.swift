@@ -53,11 +53,13 @@ enum TrackpadOnlyMode {
     /// Laptop Widget Layout's row and its editor's title (LaptopWidgetEditor).
     static let widgetsTitle = String(localized: "Laptop Widget Layout")
     static let widgetsNote = String(localized: "Arrange the widgets on the top half in Trackpad Only laptop pose.")
-    /// Mac Tracking Speed's footnote. The curve is Sill's, set by feel under Apple's own, so it never says "the Mac's own speed".
-    static let macTrackingFootnote = String(localized: "In \(title): the pointer speeds up with your finger, as on a Mac’s trackpad, a little slower than macOS itself. Trackpad Speed scales it.")
-    static let tapDragFootnote = String(localized: "In \(title): how fast the second tap must follow the first to start a drag. Shorter (left) is stricter and avoids accidental drags; longer (right) is easier to trigger.")
-    /// After Hold, Then Drag's footnote while Trackpad Only is on: the pad has its own drags.
-    static let holdThenDragNote = String(localized: "Not used in \(title): there a double tap that you hold and move drags.")
+    /// The two footnotes stand together under one card, so each begins with its row's name. The curve is Sill's, set by feel under
+    /// Apple's own, so it never says "the Mac's own speed".
+    static let macTrackingFootnote = String(localized: "\(macTrackingTitle) moves the pointer further the faster your finger goes, as on a Mac’s trackpad.")
+    static let tapDragFootnote = String(localized: "\(tapDragTitle) is how soon the second tap must follow the first to start a drag.")
+
+    /// Under Show Picture, the way back.
+    static func showPictureFootnote(mac: String) -> String { String(localized: "Brings back \(mac)’s picture and the settings that go with it.") }
 
     static func footnote(mac: String, device: String, macTakes: Bool) -> String {
         macTakes ? String(localized: "Turns this \(device) into a trackpad and keyboard for \(mac), with no picture: for when you can see \(mac)’s own screen, such as on a TV.")
