@@ -184,23 +184,6 @@ struct TrackpadOnlyScreen: View {
             if let rest = layout.trailingKeyRow { keyRow(metrics, in: rest, keys: .full, part: .trailing) }
         }
 
-        // Subtle bottom/pad hint (kept off vertical crease in Book pose).
-        if !keyboardShown, layout.hintFrame.width > 120 {
-            ViewThatFits(in: .horizontal) {
-                Text(TrackpadOnlyMode.hint).lineLimit(1)
-                Text(TrackpadOnlyMode.hintLines).lineLimit(2).minimumScaleFactor(0.8)
-            }
-                .font(.footnote)
-                .foregroundStyle(Palette.muted.opacity(0.8))
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(Palette.trackpad)       // no dots through the words
-                .frame(width: layout.hintFrame.width)
-                .position(x: layout.hintFrame.midX, y: layout.hintFrame.midY)
-                .allowsHitTesting(false)
-        }
-
         // What a key of the row that the Mac does itself has to say (KeyRowMac.Notice), as over the picture.
         if let notice = client.keyNotice {
             NoticeLine(symbol: notice.symbol, text: notice.text, top: layout.header.maxY + 8)
@@ -338,7 +321,7 @@ struct TrackpadOnlyScreen: View {
         let bluetooth = client.trackpadBluetoothState.ownsPointer
         return ZStack {
             Palette.trackpad
-            TrackpadDots(centered: true).allowsHitTesting(false)
+            TrackpadOnlyFace(layout: layout, hint: !keyboardShown && layout.hintFrame.width > 120)
             TrackpadView(send: { sendPad($0, from: surface) },
                          setPointer: { _ in },
                          feed: { (nil, 0) },
@@ -698,5 +681,35 @@ extension TrackpadOnlyMode {
                 }
             }
         }
+    }
+}
+
+/// What is drawn on the pad: its dots and the hint, kept off the fold in the book pose (TrackpadOnlyLayout.hintFrame). The
+/// widget editor's preview draws it too.
+struct TrackpadOnlyFace: View {
+    let layout: TrackpadOnlyLayout
+    let hint: Bool
+    @State private var words = CGSize.zero
+
+    var body: some View {
+        let at = layout.hintFrame.offsetBy(dx: -layout.trackpad.minX, dy: -layout.trackpad.minY)
+        ZStack {
+            TrackpadDots(centered: true, hole: hint ? CGRect(x: at.midX - words.width / 2, y: at.midY - words.height / 2,
+                                                            width: words.width, height: words.height) : .null)
+            if hint {
+                ViewThatFits(in: .horizontal) {
+                    Text(TrackpadOnlyMode.hint).lineLimit(1)
+                    Text(TrackpadOnlyMode.hintLines).lineLimit(2).minimumScaleFactor(0.8)
+                }
+                .font(.footnote)
+                .foregroundStyle(Palette.muted.opacity(0.8))
+                .multilineTextAlignment(.center)
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { words = $0 }
+                .frame(width: at.width)
+                .position(x: at.midX, y: at.midY)
+            }
+        }
+        .frame(width: layout.trackpad.width, height: layout.trackpad.height)
+        .allowsHitTesting(false)
     }
 }

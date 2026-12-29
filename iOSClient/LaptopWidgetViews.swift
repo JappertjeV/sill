@@ -88,7 +88,7 @@ struct VolumeWidget: View {
                         .frame(width: trackWidth, height: max(trackWidth, usable * value))
                         .position(x: width / 2, y: top + usable - max(trackWidth, usable * value) / 2)
                     Circle().fill(Palette.text)
-                        .frame(width: 24, height: 24)
+                        .frame(width: ends.knob, height: ends.knob)
                         .position(x: width / 2, y: top + usable * (1 - value))
                     speakerIcon
                         .position(x: width / 2, y: ends.icon)
@@ -105,7 +105,7 @@ struct VolumeWidget: View {
                         .frame(width: max(trackHeight, usable * value), height: trackHeight)
                         .position(x: left + max(trackHeight, usable * value) / 2, y: height / 2)
                     Circle().fill(Palette.text)
-                        .frame(width: 24, height: 24)
+                        .frame(width: ends.knob, height: ends.knob)
                         .position(x: left + usable * value, y: height / 2)
                     speakerIcon
                         .position(x: ends.icon, y: height / 2)
@@ -322,23 +322,27 @@ struct SpotifyWidget: View {
     }
 
     private func controls(side: CGFloat, spacing: CGFloat) -> some View {
-        HStack(spacing: spacing) {
-            controlButton("backward.fill", label: String(localized: "Previous Track"), action: Widgets.previous, side: side)
+        // A key drawn under a finger's 44 pt takes touches up to halfway the next one.
+        let reach = min(spacing / 2, max(0, (44 - side) / 2))
+        return HStack(spacing: spacing) {
+            controlButton("backward.fill", label: String(localized: "Previous Track"), action: Widgets.previous, side: side, reach: reach)
             controlButton(pos?.isPlaying == true ? "pause.fill" : "play.fill",
                           label: pos?.isPlaying == true ? String(localized: "Pause") : String(localized: "Play"),
-                          action: Widgets.playPause, side: side, primary: true)
-            controlButton("forward.fill", label: String(localized: "Next Track"), action: Widgets.next, side: side)
+                          action: Widgets.playPause, side: side, reach: reach, primary: true)
+            controlButton("forward.fill", label: String(localized: "Next Track"), action: Widgets.next, side: side, reach: reach)
         }
     }
 
-    private func controlButton(_ symbol: String, label: String, action: String, side: CGFloat, primary: Bool = false) -> some View {
+    private func controlButton(_ symbol: String, label: String, action: String, side: CGFloat, reach: CGFloat, primary: Bool = false) -> some View {
         Button { client.spotifyWidget(action) } label: {
             Image(systemName: symbol)
                 .font(.system(size: side * (primary ? 0.42 : 0.36), weight: .bold))
                 .foregroundStyle(primary ? Palette.bar : Palette.text)
                 .frame(width: side, height: side)
                 .background(primary ? Palette.accent : Palette.control, in: Circle())
-                .contentShape(Circle())
+                .padding(reach)
+                .contentShape(Rectangle())
+                .padding(-reach)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

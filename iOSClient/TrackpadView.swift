@@ -67,13 +67,15 @@ struct Trackpad: View {
 struct TrackpadDots: View {
     /// In the middle of the pad and clear of its edges (Trackpad Only's, which is most of the screen); else from its corner.
     var centered = false
+    /// Where the hint's words are, on the pad: no dots there.
+    var hole = CGRect.null
 
     var body: some View {
         Canvas { context, size in
             if centered {
                 let across = TrackpadDotGrid.places(size.width)
                 for y in TrackpadDotGrid.places(size.height) {
-                    for x in across {
+                    for x in across where TrackpadDotGrid.stands(x: x, y: y, hole: hole) {
                         context.fill(Path(ellipseIn: CGRect(x: x - 1, y: y - 1, width: 2, height: 2)), with: .color(.white.opacity(0.07)))
                     }
                 }

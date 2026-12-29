@@ -617,18 +617,11 @@ private struct LaptopWidgetPreview: View {
             let trackpad = layout.trackpad
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(Palette.trackpad)
+                .overlay(TrackpadOnlyFace(layout: layout, hint: true))
                 .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
                 .frame(width: trackpad.width, height: trackpad.height)
                 .position(x: trackpad.midX, y: trackpad.midY)
-
-            Text(TrackpadOnlyMode.hint)
-                .font(.footnote)
-                .foregroundStyle(Palette.muted.opacity(0.8))
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .frame(width: layout.hintFrame.width, height: layout.hintFrame.height)
-                .position(x: layout.hintFrame.midX, y: layout.hintFrame.midY)
         }
         .frame(width: layout.size.width, height: layout.size.height)
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
@@ -660,12 +653,10 @@ private struct LaptopWidgetPreview: View {
 
     private var taskbarMock: some View {
         HStack(spacing: 6) {
-            ForEach(0..<5, id: \.self) { index in
-                Capsule()
-                    .fill(Palette.control)
-                    .frame(width: index == 0 ? 138 : 108, height: 48)
+            Capsule().fill(Palette.control).frame(width: 138, height: 48)
+            ForEach(0..<4, id: \.self) { _ in
+                Capsule().fill(Palette.control).frame(maxWidth: .infinity).frame(height: 48)
             }
-            Spacer(minLength: 0)
         }
         .padding(.horizontal, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

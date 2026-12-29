@@ -1496,7 +1496,9 @@ struct KeyRow: View {
             } else if keys == .phone && PhoneKeyRow.scrolls(toggles: toggles, arrowKeys: arrowKeys, functionKeys: functionKeys) {
                 strip(groups)
             } else if part == .trailing {
-                capRows([PhoneKeyRow.own(spotlight: showSpotlight).flatMap(\.list).dropFirst(PhoneKeyRow.named).map(Self.key)])
+                if kept.layouts[.phone] == nil {      // else the leading page has the person's own row, whole
+                    capRows([PhoneKeyRow.own(spotlight: showSpotlight).flatMap(\.list).dropFirst(PhoneKeyRow.named).map(Self.key)])
+                }
             } else if keys == .full, !toggles.isEmpty, !metrics.splitKeys {
                 // The halves' one line with Mic or Camera: a phone's row, sliding, and Keyboard beside it, which stands still.
                 pinned(PhoneKeyRow.halves(toggles: toggles, spotlight: showSpotlight, functionKeys: functionKeys))
