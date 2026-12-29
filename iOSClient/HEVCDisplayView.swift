@@ -664,7 +664,7 @@ final class HEVCDisplayView: UIView {
     /// the first 24 after a keyframe that `DecodeTimer` decodes beside the system's layer (Automatic, with Even Motion).
     struct Fed: Equatable {
         var system = 0, own = 0, decoded = 0
-        var line: String { "\(system) to iOS's layer to decode, \(own) to Sill's renderer, \(decoded) decoded ones shared with the layer" }
+        var line: String { "\(system) to the system's layer to decode, \(own) to Sill's renderer, \(decoded) decoded ones shared with the layer" }
     }
     private var fed = Fed()
 
