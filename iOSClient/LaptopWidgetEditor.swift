@@ -245,7 +245,7 @@ struct LaptopWidgetEditor: View {
         let across = CGFloat(LaptopWidgetLayout.columns), down = CGFloat(LaptopWidgetLayout.rows)
         let spacing = TrackpadOnlyLayout.laptopDeckSpacing
         let cellW = max(40, (width - (across - 1) * spacing) / across)
-        let size = CGSize(width: across * cellW + (across - 1) * spacing, height: down * max(40, cellW * 0.8) + (down - 1) * spacing)
+        let size = CGSize(width: across * cellW + (across - 1) * spacing, height: down * max(60, cellW * 0.8) + (down - 1) * spacing)
         let grid = LaptopWidgetGrid(size: size)
         let shown = displayedLayout
         return VStack(alignment: .leading, spacing: 8) {
@@ -275,6 +275,8 @@ struct LaptopWidgetEditor: View {
                             .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     .buttonStyle(.plain)
+                    // Under a widget, whose corners are rounder, its own stuck out.
+                    .opacity(shown.isTaken(column: col, row: row) ? 0 : 1)
                     .accessibilityLabel("Empty cell, row \(row + 1), column \(col + 1)")
                     .accessibilityHint(selected == nil ? "Select a widget first" : "Moves the selected widget here")
                     .accessibilityHidden(shown.isTaken(column: col, row: row))

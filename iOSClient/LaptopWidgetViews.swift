@@ -19,18 +19,21 @@ struct LaptopWidgetContent: View {
             SpotifyWidget(client: client, size: size, oneCell: widget.width == 1 && widget.height == 1)
         default:
             if let shortcut = TrackpadShortcut.all.first(where: { $0.id == widget.kind }) {
+                // The editor's cells on the cover and on an iPhone are under 70 pt wide: there the names were cut to "Dict…".
+                let small = size.width < 70
                 Button { onShortcut(shortcut.id) } label: {
-                    VStack(spacing: 8) {
+                    VStack(spacing: small ? 4 : 8) {
                         Image(systemName: shortcut.systemImage)
-                            .font(.system(size: 22, weight: .semibold))
+                            .font(.system(size: small ? 17 : 22, weight: .semibold))
                             .foregroundStyle(Palette.accent)
                         Text(shortcut.label)
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.system(size: small ? 10 : 13, weight: .medium))
                             .foregroundStyle(Palette.text)
                             .lineLimit(2)
+                            .minimumScaleFactor(small ? 0.8 : 1)
                             .multilineTextAlignment(.center)
                     }
-                    .padding(.horizontal, 8)
+                    .padding(.horizontal, small ? 3 : 8)
                     .frame(width: size.width, height: size.height)
                     .background(Palette.bar.opacity(0.9), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -267,8 +270,11 @@ struct SpotifyWidget: View {
                     artwork(fill: false, side: artSide)
                     VStack(alignment: .leading, spacing: 4) {
                         texts(wide: false)
-                        Spacer(minLength: 0)
-                        controls(large: false)
+                        // The editor's cells on the cover are too low for both.
+                        if size.height >= 76 {
+                            Spacer(minLength: 0)
+                            controls(large: false)
+                        }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 }
