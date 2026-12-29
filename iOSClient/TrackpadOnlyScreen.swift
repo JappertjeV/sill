@@ -705,7 +705,7 @@ struct TrackpadOnlyFace: View {
                 .foregroundStyle(Palette.muted.opacity(0.8))
                 .multilineTextAlignment(.center)
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { words = $0 }
-                .frame(width: at.width)
+                .frame(width: max(0, at.width - 16))        // two lines before one that reaches the pad's edges
                 .position(x: at.midX, y: at.midY)
             }
         }
