@@ -54,3 +54,7 @@ Not verified, and only a device can say: that iOS takes the picture into Picture
 decoded pictures on the layer); whether iOS leaves the renderer its decoder until the keyframe, once Sill is in the background (if not,
 the picture stands still for that round trip); the pause, the lock and the return on a real screen; and what it saves in battery and heat.
 `-SillFrameTest pip` on a device compares the two ways and none; in a session `-SillFrameLog 1` prints "fed: …" each second.
+
+**Joined with 0.8.0 and the 4:2:0 decode (2026-12-29).** On top of pull request #13 the renderer's decoder gives the stream's own
+range (420v) instead of BGRA. `picture-feed` read its luma as full range and failed five checks; its probe now goes by the
+picture's format, and its second build forces 420f. Nothing in the app changed for it.
