@@ -581,6 +581,16 @@ do {
     d.removePersistentDomain(forName: name)
 }
 
+// MARK: - 14. The key row is as tall as its place
+
+do {
+    // The layout has room for one row of keys. `.compact` metrics fold them into two, which then stood over the trackpad's end
+    // and its hint on the cover and on an iPhone.
+    let screen = CommandLine.arguments.count > 1 ? (try? String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8)) ?? "" : ""
+    check(screen.contains("let metrics: PortraitMetrics = TrackpadOnlyMode.wideKeys(width: geo.size.width) ? .regular : .phone\n"),
+          "a narrow screen's key row is a phone's, in one row")
+}
+
 if failures > 0 {
     print("trackpad-only-duo: \(failures) FAILED of \(checks) checks")
     exit(1)

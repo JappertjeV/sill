@@ -8,6 +8,7 @@
 - **Grid and editor** (`LaptopWidgetGrid`, `LaptopEditorPages`): the cells fill the deck, a drag counts whole cells, the resize corner is 44 pt and leaves a 1 × 1 card its middle, and neither of the editor's pages lies in the fold.
 - **Switch App** (`SwitcherHold`): ⌘ goes down once, stays for further presses, and comes up after a click, 5 s without input, or leaving; over 4,000 random steps every ⌘ down comes up.
 - **By Mac** (`TrackpadOnlyMode`): the menu's Connect and Use as Trackpad win, a plain tap takes that Mac's last choice.
+- **Key row:** a narrow screen draws a phone's one row of keys, which is what the layout has room for (read from TrackpadOnlyScreen.swift).
 
 The palm guard's checks are in `trackpad-stroke`.
 
