@@ -347,8 +347,14 @@ private struct TrackpadDeckSection: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], alignment: .leading, spacing: 6) {
                 ForEach(TrackpadShortcut.all) { shortcut in
                     Toggle(isOn: Binding(get: { isOn(shortcut.id) }, set: { set(shortcut.id, on: $0) })) {
-                        Label(shortcut.label, systemImage: shortcut.systemImage)
-                            .lineLimit(1)
+                        // A column of their own for the symbols, which differ in width, so the names line up.
+                        HStack(spacing: 6) {
+                            Image(systemName: shortcut.systemImage)
+                                .frame(width: 22)
+                                .accessibilityHidden(true)
+                            Text(shortcut.label)
+                                .lineLimit(1)
+                        }
                     }
                     .toggleStyle(.checkbox)
                 }

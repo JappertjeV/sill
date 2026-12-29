@@ -791,7 +791,7 @@ enum MockCatalog {
             var layout = LaptopWidgetLayout()
             layout.add(LaptopWidgetLayout.volumeKind, width: 1, height: 3)
             layout.add(LaptopWidgetLayout.spotifyKind)
-            for id in ["missionControl", "spotlight", "appSwitcher", "showDesktop", "dictation", "copy", "paste", "undo", "screenshot"] { layout.add(id) }
+            for id in ["missionControl", "spotlight", "dictation", "screenshot", "lockScreen", "copy", "paste", "undo", "mute"] { layout.add(id) }
             if let stored = layout.encoded() { defaults.register(defaults: [LaptopWidgetLayout.storageKey: stored]) }
         }
         // …and shows in its menu that a device records the stream (`WindowList.recordings` 1, #284).

@@ -250,7 +250,7 @@ struct LaptopWidgetEditor: View {
         let shown = displayedLayout
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Widgets")
+                Text("Grid")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Palette.muted)
                 Spacer()
@@ -623,7 +623,7 @@ private struct LaptopWidgetPreview: View {
                 .position(x: trackpad.midX, y: trackpad.midY)
 
             Text(TrackpadOnlyMode.hint)
-                .font(.system(size: 10))
+                .font(.footnote)
                 .foregroundStyle(Palette.muted.opacity(0.8))
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
@@ -638,35 +638,32 @@ private struct LaptopWidgetPreview: View {
 
     private var headerMock: some View {
         HStack(spacing: 6) {
-            Circle().fill(Color.green).frame(width: 5, height: 5)
-            Capsule().fill(Palette.text.opacity(0.85)).frame(width: 70, height: 7)
+            Circle().fill(Color.green).frame(width: 8, height: 8)
+            Capsule().fill(Palette.text.opacity(0.85)).frame(width: 70, height: 10)
             Spacer(minLength: 2)
             ForEach(0..<3, id: \.self) { _ in
-                Circle().fill(Palette.control).frame(width: 20, height: 20)
+                Circle().fill(Palette.control).frame(width: 40, height: 40)
             }
-            Capsule().fill(Palette.control).frame(width: 52, height: 20)
+            Capsule().fill(Palette.control).frame(width: 146, height: 40)
         }
     }
 
     private var keyRowMock: some View {
-        HStack(spacing: 4) {
-            ForEach(0..<8, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
+        HStack(spacing: 8) {
+            ForEach(0..<12, id: \.self) { _ in
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(Palette.control)
                     .frame(maxWidth: .infinity)
             }
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 5)
-        .background(Palette.bar.opacity(0.6), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private var taskbarMock: some View {
         HStack(spacing: 6) {
-            ForEach(0..<4, id: \.self) { index in
+            ForEach(0..<5, id: \.self) { index in
                 Capsule()
                     .fill(Palette.control)
-                    .frame(width: index == 0 ? 70 : 54, height: 26)
+                    .frame(width: index == 0 ? 138 : 108, height: 48)
             }
             Spacer(minLength: 0)
         }

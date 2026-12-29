@@ -179,24 +179,23 @@ struct TrackpadOnlyScreen: View {
 
         // Key row (in upper half for laptop pose; bottom/lifted elsewhere).
         if let keyRect = layout.keyRow {
-            KeyRow(metrics: metrics, keys: TrackpadOnlyMode.wideKeys(width: keyRect.width) ? .full : .phone,
-                   latched: $latched, locked: $locked, keyboardShown: keyboardShown,
-                   send: { sendKeys($0) },
-                   toggleKeyboard: { toggleKeyboard() },
-                   showSpotlight: true,
-                   // The Mac's own keys of a row the person made (KeyRowEditor); none that takes the picture, for there is none.
-                   mac: client.macKeys, tell: { client.tell($0) }, launch: { bringForward($0) })
-                .frame(width: keyRect.width, height: keyRect.height)
-                .position(x: keyRect.midX, y: keyRect.midY)
+            keyRow(metrics, in: keyRect, keys: TrackpadOnlyMode.wideKeys(width: keyRect.width) ? .full : .phone,
+                   part: layout.trailingKeyRow == nil ? .whole : .leading)
+            if let rest = layout.trailingKeyRow { keyRow(metrics, in: rest, keys: .full, part: .trailing) }
         }
 
         // Subtle bottom/pad hint (kept off vertical crease in Book pose).
         if !keyboardShown, layout.hintFrame.width > 120 {
-            Text(TrackpadOnlyMode.hint)
+            ViewThatFits(in: .horizontal) {
+                Text(TrackpadOnlyMode.hint).lineLimit(1)
+                Text(TrackpadOnlyMode.hintLines).lineLimit(2).minimumScaleFactor(0.8)
+            }
                 .font(.footnote)
                 .foregroundStyle(Palette.muted.opacity(0.8))
                 .multilineTextAlignment(.center)
-                .lineLimit(2)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(Palette.trackpad)       // no dots through the words
                 .frame(width: layout.hintFrame.width)
                 .position(x: layout.hintFrame.midX, y: layout.hintFrame.midY)
                 .allowsHitTesting(false)
@@ -218,6 +217,18 @@ struct TrackpadOnlyScreen: View {
             .padding(.horizontal, 16)
             .padding(.top, layout.header.maxY + 8)
         }
+    }
+
+    private func keyRow(_ metrics: PortraitMetrics, in frame: CGRect, keys: KeyRow.Keys, part: KeyRow.Part) -> some View {
+        KeyRow(metrics: metrics, keys: keys, part: part,
+               latched: $latched, locked: $locked, keyboardShown: keyboardShown,
+               send: { sendKeys($0) },
+               toggleKeyboard: { toggleKeyboard() },
+               showSpotlight: true,
+               // The Mac's own keys of a row the person made (KeyRowEditor); none that takes the picture, for there is none.
+               mac: client.macKeys, tell: { client.tell($0) }, launch: { bringForward($0) })
+            .frame(width: frame.width, height: frame.height)
+            .position(x: frame.midX, y: frame.midY)
     }
 
     // MARK: - What covers it, and the keyboard
@@ -327,7 +338,7 @@ struct TrackpadOnlyScreen: View {
         let bluetooth = client.trackpadBluetoothState.ownsPointer
         return ZStack {
             Palette.trackpad
-            TrackpadDots().allowsHitTesting(false)
+            TrackpadDots(centered: true).allowsHitTesting(false)
             TrackpadView(send: { sendPad($0, from: surface) },
                          setPointer: { _ in },
                          feed: { (nil, 0) },
@@ -587,10 +598,11 @@ struct TrackpadOnlyScreen: View {
                     }
                 }
             }
-            .padding(.horizontal, 6)
         }
-        .padding(.horizontal, 8)
+        // Its pills go under the bar's own round ends, not under a straight cut before them.
+        .contentMargins(.horizontal, 8, for: .scrollContent)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .background(Palette.bar.opacity(0.92), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
             .strokeBorder(Color.white.opacity(0.08), lineWidth: 1))

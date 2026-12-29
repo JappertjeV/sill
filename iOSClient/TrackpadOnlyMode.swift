@@ -48,6 +48,14 @@ enum TrackpadOnlyMode {
     static let connectAction = String(localized: "Use as Trackpad")
     static let showPicture = String(localized: "Show Picture")
     static let hint = String(localized: "Drag to move the pointer. Tap to click, two fingers to scroll.")
+    /// The hint where it takes two lines: one for each sentence, not broken where the first happens to be full.
+    static var hintLines: String {
+        var sentences: [String] = []
+        hint.enumerateSubstrings(in: hint.startIndex..., options: .bySentences) { sentence, _, _, _ in
+            if let sentence { sentences.append(sentence.trimmingCharacters(in: .whitespaces)) }
+        }
+        return sentences.joined(separator: "\n")
+    }
     static let macTrackingTitle = String(localized: "Mac Tracking Speed")
     static let tapDragTitle = String(localized: "Double-Tap Drag Speed")
     /// Laptop Widget Layout's row and its editor's title (LaptopWidgetEditor).

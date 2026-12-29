@@ -38,7 +38,9 @@ struct TrackpadOnlyLayout: Equatable {
     static let bookBandClearance: CGFloat = 8
     static let keyRowHeight: CGFloat = 48
     static let compactKeyRowHeight: CGFloat = 44
-    static let hintHeight: CGFloat = 32
+    static let hintHeight: CGFloat = 36
+    /// The hint in one line; narrower, it takes two.
+    static let hintWidth: CGFloat = 400
     static let keyboardGap: CGFloat = 6
     /// Under the top of the reader: clear of the inner display's rounded corners, where the status bar is hidden.
     static let topMargin: CGFloat = 20
@@ -66,6 +68,8 @@ struct TrackpadOnlyLayout: Equatable {
     /// Optional modifier/key row. In `.laptop`, placed in the upper half between `shortcutDeck`
     /// and `hingeTaskbar` so the lower-half software keyboard never occludes it.
     let keyRow: CGRect?
+    /// The other keys on the trailing page in `.book`, in line with `keyRow`; `nil` in other arrangements.
+    let trailingKeyRow: CGRect?
     /// Primary haptic trackpad well.
     let trackpad: CGRect
     /// Floating status/gesture hint pill, kept clear of any fold band via `DuoPosture.offTheFold`.
@@ -167,6 +171,7 @@ struct TrackpadOnlyLayout: Equatable {
             self.shortcutDeck = deckRect
             self.hingeTaskbar = taskbarRect
             self.keyRow = keyRowRect
+            self.trailingKeyRow = nil
             self.trackpad = trackpadRect
             self.hintFrame = Self.centeredHint(in: trackpadRect, screenWidth: clampedSize.width, margin: sidePad, fold: fold)
 
@@ -205,15 +210,11 @@ struct TrackpadOnlyLayout: Equatable {
             let keyRowRect: CGRect?
             let trackpadBottom: CGFloat
             if keyRowVisible {
-                // Place the compact key row cleanly on the wider page (leading on tie) so it never
-                // crosses the vertical fold band.
-                let useLeading = leadingRect.width >= trailingRect.width
-                let krX = useLeading ? leadingRect.minX : trailingRect.minX
-                let krW = useLeading ? leadingRect.width : trailingRect.width
+                // A part of the keys on each page, so none crosses the vertical fold band.
                 let krY = max(leadingRect.maxY + gap, usableBottom - Self.keyRowHeight)
                 let krH = max(0, usableBottom - krY)
-                if krW > 0, krH > 0 {
-                    let rect = CGRect(x: krX, y: krY, width: krW, height: krH)
+                if leadingRect.width > 0, krH > 0 {
+                    let rect = CGRect(x: leadingRect.minX, y: krY, width: leadingRect.width, height: krH)
                     keyRowRect = rect
                     trackpadBottom = max(leadingRect.maxY + gap, rect.minY - gap)
                 } else {
@@ -239,8 +240,11 @@ struct TrackpadOnlyLayout: Equatable {
             self.shortcutDeck = nil
             self.hingeTaskbar = nil
             self.keyRow = keyRowRect
+            self.trailingKeyRow = trailingRect.width > 0 ? keyRowRect.map { CGRect(x: trailingRect.minX, y: $0.minY, width: trailingRect.width, height: $0.height) } : nil
             self.trackpad = trackpadRect
-            self.hintFrame = Self.centeredHint(in: trackpadRect, screenWidth: clampedSize.width, margin: sidePad, fold: fold)
+            // In the middle of the leading page, not of the pad, which the fold crosses.
+            self.hintFrame = Self.centeredHint(in: CGRect(x: leadingRect.minX, y: trackpadRect.minY, width: leadingRect.width, height: trackpadRect.height),
+                                               screenWidth: clampedSize.width, margin: sidePad, fold: fold)
 
         case .cover:
             self.foldBand = nil
@@ -297,6 +301,7 @@ struct TrackpadOnlyLayout: Equatable {
             self.shortcutDeck = nil
             self.hingeTaskbar = nil
             self.keyRow = keyRowRect
+            self.trailingKeyRow = nil
             self.trackpad = trackpadRect
             self.hintFrame = Self.centeredHint(in: trackpadRect, screenWidth: clampedSize.width, margin: sidePad, fold: .known(nil))
 
@@ -355,6 +360,7 @@ struct TrackpadOnlyLayout: Equatable {
             self.shortcutDeck = nil
             self.hingeTaskbar = nil
             self.keyRow = keyRowRect
+            self.trailingKeyRow = nil
             self.trackpad = trackpadRect
             self.hintFrame = Self.centeredHint(in: trackpadRect, screenWidth: clampedSize.width, margin: sidePad, fold: .known(nil))
         }
@@ -378,8 +384,7 @@ struct TrackpadOnlyLayout: Equatable {
     }
 
     private static func centeredHint(in trackpad: CGRect, screenWidth: CGFloat, margin: CGFloat, fold: FoldInfo) -> CGRect {
-        let maxW: CGFloat = 260
-        let hintWidth = min(maxW, max(0, trackpad.width - 24))
+        let hintWidth = min(Self.hintWidth, max(0, trackpad.width - 24))
         let hintH = min(Self.hintHeight, max(0, trackpad.height))
         let rawX = trackpad.midX - hintWidth / 2
         let safeX = DuoPosture.offTheFold(x: rawX, width: hintWidth, screenWidth: screenWidth, margin: margin, fold: fold)
