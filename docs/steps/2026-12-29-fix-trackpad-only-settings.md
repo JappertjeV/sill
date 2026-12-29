@@ -16,8 +16,9 @@ cover the names were cut to "Dict…"; the cells are taller and the names smalle
 
 **The trackpad's own screen, after Jasper looked at the photos** ("It shows a lot of weird looks and bugs").
 - Half open as a book the keys stood on the leading page alone and the other page's end was bare: the modifiers stand on the leading
-  page now, the arrows, Spotlight and Keyboard on the trailing one (`KeyRow.Part`, `trailingKeyRow`).
-- The hint broke in the middle of a sentence, and dots ran through it: one line, or one line per sentence, on the pad's own colour.
+  page now, the arrows, Spotlight and Keyboard on the trailing one (`KeyRow.Part`, `trailingKeyRow`). A row of one's own stands alone, on the leading page.
+- The hint broke in the middle of a sentence, and dots ran through it: one line, or one line per sentence, with no dot under it
+  (`TrackpadOnlyFace`, which the editor's preview draws too).
   The dots stand the same distance from all four edges (`TrackpadDotGrid`); the pad beside a picture draws them as it did.
 - Widgets: the song's name was cut to "Exam…", the names under symbols of different heights stood at different heights, the volume's
   line ran into its cell's edge, and Spotify's middle key was wider than the two beside it.
